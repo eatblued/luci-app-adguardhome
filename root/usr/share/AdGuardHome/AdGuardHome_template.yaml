@@ -175,13 +175,13 @@ clients:
   persistent: []
 log:
   enabled: true
-  file: ""
-  max_backups: 0
-  max_size: 100
+  file: /tmp/AdGuardHome.log
+  max_backups: 2
+  max_size: 2
   max_age: 3
   compress: false
   local_time: false
-  verbose: false
+  verbose: true
 os:
   group: ""
   user: ""

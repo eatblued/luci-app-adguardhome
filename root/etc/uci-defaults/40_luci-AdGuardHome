@@ -7,6 +7,11 @@ uci -q batch <<-EOF >/dev/null 2>&1
 	commit ucitrack
 EOF
 
+for key in logfile verbose; do
+    uci -q delete "AdGuardHome.AdGuardHome.$key"
+done
+uci -q commit AdGuardHome
+
 # Remove the former menu and both Lua and ucode menu caches.
 rm -f /usr/share/luci/menu.d/luci-app-adguardhome-js.json
 rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*

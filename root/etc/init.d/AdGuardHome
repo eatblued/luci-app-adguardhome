@@ -613,10 +613,17 @@ start_service() {
     else
         set -- "$@" -p "$httpport"
     fi
-    config_get logfile $CONFIGURATION logfile ""
-    [ -z "$logfile" ] || set -- "$@" -l "$logfile"
-    config_get_bool verbose $CONFIGURATION verbose 0
-    [ "$verbose" -eq 0 ] || set -- "$@" -v
+    if [ -f "$configpath" ]; then
+        sh /usr/share/AdGuardHome/log_config.sh "$configpath" || {
+            logger -t AdGuardHome "Unable to configure log rotation"
+            return 1
+        }
+    fi
+    if [ -L /tmp/AdGuardHome.log ] || { [ -e /tmp/AdGuardHome.log ] && [ ! -f /tmp/AdGuardHome.log ]; }; then
+        logger -t AdGuardHome "Invalid runtime log path"
+        return 1
+    fi
+    set -- "$@" -l /tmp/AdGuardHome.log -v
 
     if [ "$(uci -q get bypass.@global[0].global_server)" ] && [ "$(uci -q get bypass.@global[0].adguardhome)" = "1" ] && [ "$(uci -q get dhcp.@dnsmasq[0].port)" = "53" ]; then
         uci -q set AdGuardHome.AdGuardHome.redirect='exchange'

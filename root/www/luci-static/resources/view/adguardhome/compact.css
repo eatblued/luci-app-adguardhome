@@ -143,11 +143,38 @@
 #view .agh-log-controls label input[type=checkbox]::after { display:none }
 #view .agh-log-controls label input[type=checkbox]::before { margin:0; border:none; transform:none }
 #view .agh-log-controls label input[type=checkbox]:checked::before { transform:translateX(18px) }
-#view:has(.agh-base-card,.agh-log-view) .cbi-page-actions { display:flex; justify-content:flex-end; gap:12px }
-#view:has(.agh-base-card,.agh-log-view) .cbi-page-actions .cbi-button-reset {
+#view:has(.agh-base-card) .cbi-page-actions { display:flex; justify-content:flex-end; gap:12px }
+#view:has(.agh-base-card) .cbi-page-actions .cbi-button-reset {
 	order:-1; background:transparent; color:inherit; border:1px solid #8886; box-shadow:none
 }
 @container (max-width:620px) {
 	#view .agh-compact-card .btn.agh-open { width:100%!important }
 	#view .agh-compact-card .cbi-value:not(.hidden) { padding:10px 0; gap:7px; min-height:56px }
+}
+.agh-log-controls .agh-head { padding:14px 0 }
+.agh-log-controls label, .agh-seg, .agh-storage { display:flex; align-items:center }
+.agh-log-controls .agh-toolbar { gap:16px }
+.agh-log-controls .agh-filters { padding:12px 0 }
+.agh-seg { gap:3px; padding:4px; border-radius:11px; background:var(--surface-inset, #8882) }
+#view .agh-seg button {
+	height:30px; padding:0 13px; margin:0; border:0; border-radius:8px; color:var(--agh-muted);
+	background:none; font-size:14px; cursor:pointer; box-shadow:none
+}
+#view .agh-seg button[aria-pressed=true] { background:var(--surface-muted, #8884); color:inherit; font-weight:600 }
+#view .agh-seg button:hover { color:var(--agh-accent) }
+#view .agh-filters input[type=search] {
+	min-width:0; width:min(100%,260px); height:38px; padding:0 12px; font-size:14px;
+	background:var(--surface-inset,#8881); border:1px solid var(--border-color,#8886); border-radius:10px
+}
+.agh-stamp, .agh-storage { color:var(--agh-muted); font-size:13px }
+.agh-stamp { padding-bottom:8px }
+.agh-line.debug b { color:var(--agh-accent) }
+.agh-storage { flex-wrap:wrap; gap:8px; border-top:1px solid var(--agh-line); padding:14px 0 }
+.agh-storage code { padding:0; background:none; color:inherit; overflow-wrap:anywhere; font-size:13px }
+.agh-storage span { margin-left:auto }
+@container (max-width:620px) {
+	.agh-seg, #view .agh-filters input[type=search] { width:100% }
+	#view .agh-seg button { flex:1; padding:0 5px }
+	.agh-log-controls .agh-toolbar { gap:8px }
+	.agh-storage span { margin:0 }
 }

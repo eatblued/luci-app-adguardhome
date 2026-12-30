@@ -5,7 +5,6 @@ msgstr "基础设置"
 msgid "Log"
 msgstr "日志"
 
-
 msgid "Configuration Editor"
 msgstr "配置编辑"
 
@@ -44,16 +43,6 @@ msgstr "配置文件路径"
 
 msgid "Work dir"
 msgstr "工作目录"
-
-msgid "Runtime log file"
-msgstr "运行日志文件"
-
-msgid "If set to \"syslog\", write to system log; if empty, disable file logging"
-msgstr "设为 \"syslog\" 时写入系统日志；留空则禁用文件日志"
-
-msgid "Verbose log"
-msgstr "详细日志"
-
 
 msgid "Update core"
 msgstr "更新核心"
@@ -488,7 +477,6 @@ msgctxt "Core update log"
 msgid "Local backup restored."
 msgstr "本地备份已恢复."
 
-
 msgid "Change browser management password"
 msgstr "修改管理密码"
 
@@ -546,18 +534,6 @@ msgstr "状态不可用"
 
 msgid "reverse"
 msgstr "最新在前"
-
-msgid "localtime"
-msgstr "本地时间"
-
-msgid "Please add log path in config to enable log"
-msgstr "请在设置中填写日志路径以启用日志"
-
-msgid "dellog"
-msgstr "清空日志"
-
-msgid "download log"
-msgstr "下载日志"
 
 msgid "Use template"
 msgstr "使用模板"
@@ -631,18 +607,6 @@ msgstr "无法读取切换状态"
 msgid "Forward port 53 requests through the firewall (recommended)"
 msgstr "通过防火墙转发 53 端口请求（推荐）"
 
-msgid "Log settings"
-msgstr "日志设置"
-
-msgid "Applying verbose logging…"
-msgstr "正在应用详细日志设置…"
-
-msgid "Saved, but service reload failed; check the log"
-msgstr "已保存，但服务重载失败，请检查日志"
-
-msgid "Unable to apply verbose logging"
-msgstr "无法应用详细日志设置"
-
 msgid "Core management"
 msgstr "核心管理"
 
@@ -657,9 +621,6 @@ msgstr "配置文件"
 
 msgid "Runtime log"
 msgstr "运行日志"
-
-msgid "Log storage"
-msgstr "日志存储"
 
 msgid "Info"
 msgstr "信息"
@@ -678,3 +639,33 @@ msgstr "致命"
 
 msgid "No log entries"
 msgstr "暂无运行日志"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Search logs"
+msgstr "搜索日志"
+
+msgid "All"
+msgstr "全部"
+
+msgid "entries"
+msgstr "条"
+
+msgid "Newest first"
+msgstr "最新在前"
+
+msgid "No matching entries"
+msgstr "没有符合条件的日志"
+
+msgid "refreshed"
+msgstr "更新"
+
+msgid "Auto refresh"
+msgstr "自动刷新"
+
+msgid "Storage location"
+msgstr "存储位置"
+
+msgid "2 MiB each · 2 backups · cleared on reboot"
+msgstr "每份 2 MiB · 保留 2 份历史 · 重启清空"

@@ -110,3 +110,17 @@ echo 'migrated by check-config' > "$3"
     (tmp / 'AdGuardHome_update.log').write_text('YAML configuration validation failed.\n')
     result = call('getBackupHistory')
     assert result['reason'] == 'restore_pair' and result['warnings'] == ['prune_auto']
+
+    if os.geteuid() == 0:
+        import base64
+        log = tmp / 'AdGuardHome.log'
+        log.write_bytes(b'a' * 300000)
+        first = call('getRuntimeLog', offset=0, identity='')
+        assert len(base64.b64decode(first['content_b64'])) == 262144
+        assert first['offset'] == 300000
+        stale = dict(offset=first['offset'], identity=first['identity'])
+        assert not call('getRuntimeLog', **stale)['content_b64']
+        log.rename(tmp / 'previous.log')
+        log.write_bytes(b'new log')
+        rotated = call('getRuntimeLog', **stale)
+        assert rotated['reset'] and base64.b64decode(rotated['content_b64']) == b'new log'

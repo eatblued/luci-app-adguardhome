@@ -16,7 +16,8 @@ class ServiceLifecycleTests(unittest.TestCase):
         lifecycle = lifecycle.replace('/lib/upgrade/keep.d/luci-app-adguardhome', str(self.path / 'keep'))
         lifecycle = lifecycle.replace('/usr/share/AdGuardHome/web_host.sh',
                                       str(dns.ROOT / 'root/usr/share/AdGuardHome/web_host.sh'))
-        self.h.functions += '\n' + lifecycle + '''
+        lifecycle = lifecycle.replace('sh /usr/share/AdGuardHome/log_config.sh', 'mock_log_config')
+        self.h.functions += '\nmock_log_config() { :; }\n' + lifecycle + '''
 config_load() { :; }
 config_get_bool() { config_get "$@"; }
 config_editor() {
@@ -121,7 +122,7 @@ esac
                 self.h.run_shell('uci set AdGuardHome.AdGuardHome.redirect=none; start_service')
                 self.assertEqual((self.path / 'command').read_text().splitlines(),
                                  [str(core), '-c', str(config), '-w', str(self.path / 'work'),
-                                  '--web-addr', host + ':3333', '-l', str(self.path / 'log with spaces')])
+                                  '--web-addr', host + ':3333', '-l', '/tmp/AdGuardHome.log', '-v'])
                 if canonical is not None:
                     self.assertEqual(probe_input.read_text(), '---\nsource:\n' +
                                      ''.join('  ' + line + '\n' for line in content.splitlines()))
@@ -138,7 +139,7 @@ esac
         self.h.run_shell('uci set AdGuardHome.AdGuardHome.configpath="relative config.yaml"; start_service')
         self.assertEqual((self.path / 'command').read_text().splitlines(),
                          [str(core), '-c', str(self.path / 'work' / relative), '-w', str(self.path / 'work'),
-                          '--web-addr', '192.0.2.3:3333', '-l', str(self.path / 'log with spaces')])
+                          '--web-addr', '192.0.2.3:3333', '-l', '/tmp/AdGuardHome.log', '-v'])
 
     def test_relative_yaml_for_dns_password_and_watch(self):
         source = (dns.ROOT / 'root/etc/init.d/AdGuardHome').read_text()

@@ -12,8 +12,8 @@ async function runLogTests(rpcSource, viewSource) {
 	var readOffset = -1;
 	var closed = false;
 	var rpcCode = rpcSource.replace(/^#!.*\n/, '').replace(/^import .*;\n/gm, '');
-	var api = new Function('stat', 'open', 'cursor', 'int', 'length', 'die', 'b64enc', 'timer', rpcCode)(
-		function() { return { type: 'file', dev: { major: 0, minor: 1 }, inode: inode, size: data.length }; },
+	var api = new Function('lstat', 'open', 'cursor', 'int', 'length', 'die', 'b64enc', 'timer', rpcCode)(
+		function() { return { type: 'file', uid: 0, dev: { major: 0, minor: 1 }, inode: inode, size: data.length }; },
 		function() {
 			return {
 				seek: function(offset) { readOffset = offset; return true; },
@@ -61,78 +61,13 @@ async function runLogTests(rpcSource, viewSource) {
 	var unicode = read({ args: { offset: sparse.offset, identity: sparse.identity } });
 	check(unicode.offset === data.length && unicode.content === unicodeBinary, 'UTF-8 byte cursor remains correct');
 
-	var pollCallback;
-	var nodes = [];
-	var response;
-	var pending;
-	var page = new Function('view', 'rpc', 'poll', 'status', 'E', '_', 'form', 'L', viewSource)(
-		{ extend: function(value) { return value; } },
-		{ declare: function(spec) {
-			return function() {
-				if (spec.method === 'clearRuntimeLog') return Promise.resolve({ cleared: true });
-				return pending || Promise.resolve(response);
-			};
-		} },
-		{ add: function(callback) { pollCallback = callback; } },
-		{ render: function() { return { node: {} }; } },
-		function(tag, attrs, children) {
-			var node = Object.assign({ tag: tag, children: children, style: {}, events: {},
-				appendChild: function(n) { this.placeholder = n; },
-				replaceChildren: function(...rows) {
-					this.value = rows.map(row => row.children[2].textContent).join('\n');
-				},
-				addEventListener: function(name, fn) { this.events[name] = fn; } }, attrs);
-			nodes.push(node);
-			return node;
-		},
-		function(text) { return text; },
-		{ Map: function() {
-			this.data = { get: function() { return '0'; } };
-			this.section = function() { return { option: function() { return {}; } }; };
-			this.render = function() {
-				var logFileField = { querySelector: function() { return {}; } };
-				var fields = { querySelector: function() { return logFileField; } };
-				var card = {
-					classList: { add: function() {} },
-					querySelector: function() { return fields; },
-					insertBefore: function() {}
-				};
-				return Promise.resolve({ querySelector: function() { return card; } });
-			};
-		} }, { resource: function(path) { return path; } }
-	);
-	await page.render({ ...sparse, localtime: false });
-	var area = nodes.find(function(n) { return n.class === 'agh-lines'; });
-	check(area.value.includes('visible after clear') && !area.value.includes('\0'), 'sparse log is visible in page');
-	response = unicode;
-	await pollCallback();
-	check(area.value.includes('中文日志正常'), 'UTF-8 log is decoded for display');
-	var clear = nodes.find(function(n) { return n.children === 'dellog'; });
-	for (var i = 0; i < 12; i++) {
-		response = { enabled: true, content: 'b'.repeat(limit), offset: initial.offset + (i + 1) * limit, identity: initial.identity };
-		await pollCallback();
-		check(area.value.length <= limit, 'frontend cache stays bounded');
-	}
-	response = { enabled: true, content: '', offset: 0, identity: initial.identity, reset: true };
-	await pollCallback();
-	check(area.value === '', 'empty truncated log clears display');
-	response = { enabled: true, content: 'Wed Dec 30 20:45:57 2026 authpriv.info dispatcher: luci: accepted login on /admin/services/AdGuardHome/base\nWed Dec 30 20:45:58 2026 daemon.err AdGuardHome[12]: <img src=x>', offset: 200, identity: initial.identity, reset: true };
-	await pollCallback();
-	check(area.value === 'AdGuardHome[12]: <img src=x>', 'preserve syslog body as text and skip unrelated login URLs');
-	var resolveOld;
-	pending = new Promise(function(resolve) { resolveOld = resolve; });
-	var oldPoll = pollCallback();
-	clear.events.click();
-	await Promise.resolve();
-	resolveOld({ enabled: true, content: 'STALE', offset: 5, identity: initial.identity });
-	await oldPoll;
-	check(area.value === '', 'late poll cannot restore cleared content');
-	return 'PASS: binary-safe RPC, sparse log display, UTF-8, bounded reads, rotation and clear/poll race';
+	check(!api.clearRuntimeLog && !api.setVerboseLog, 'no log mutation endpoints');
+	check(!viewSource.includes('createObjectURL'), 'no download');
 }
 
 const test = require('node:test');
 
-test('运行日志传输, 有界读取与清空和轮询的竞争处理', { timeout: 5000 }, async () => {
+test('运行日志只读传输、有界读取、UTF-8 与文件轮转', { timeout: 5000 }, async () => {
 	const fs = require('fs');
 	const path = require('path');
 	const root = path.resolve(__dirname, '..');
