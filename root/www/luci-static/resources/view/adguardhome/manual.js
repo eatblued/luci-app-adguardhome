@@ -17,41 +17,7 @@ var callSetManualConfig = rpc.declare({
 	reject: true
 });
 
-var callChangeWebPassword = rpc.declare({
-	object: 'luci.adguardhome',
-	method: 'changeWebPassword',
-	params: [ 'hash', 'revision' ],
-	expect: { '': {} },
-	reject: true
-});
-
 var codeMirrorLoader;
-var bcryptLoader;
-
-function loadBcrypt() {
-	if (window.TwinBcrypt)
-		return Promise.resolve(window.TwinBcrypt);
-
-	if (!bcryptLoader) {
-		bcryptLoader = new Promise(function(resolve, reject) {
-			var script = document.createElement('script');
-			script.src = L.resource('twin-bcrypt.min.js');
-			script.onload = function() {
-				if (window.TwinBcrypt)
-					resolve(window.TwinBcrypt);
-				else
-					reject(new Error('bcrypt unavailable'));
-			};
-			script.onerror = reject;
-			document.head.appendChild(script);
-		}).catch(function(error) {
-			bcryptLoader = null;
-			throw error;
-		});
-	}
-
-	return bcryptLoader;
-}
 
 function loadCodeMirror() {
 	if (window.CodeMirror)
@@ -114,26 +80,11 @@ return view.extend({
 		var saveButton = E('button', {
 			'class': 'btn cbi-button cbi-button-apply', 'type': 'button'
 		}, _('Save & Apply'));
-		var passwordInput = E('input', {
-			'class': 'cbi-input-password', 'type': 'password',
-			'id': 'agh-web-password', 'aria-label': _('New password'), 'autocomplete': 'new-password', 'spellcheck': 'false'
-		});
-		var passwordButton = E('button', {
-			'class': 'btn cbi-button cbi-button-apply', 'type': 'button'
-		}, _('Change password'));
-		var passwordMessage = E('span', { 'role': 'status' }, '');
-		var passwordPanel = E('details', { 'class': 'agh-password' }, [
-			E('summary', {}, _('Change browser management password')),
-			E('div', { 'class': 'agh-toolbar' }, [
-			passwordInput, passwordButton, passwordMessage ])
-		]);
-
 		function setBusy(busy) {
 			var locked = busy || readonly || !config.revision;
 			reloadButton.disabled = busy;
 			saveButton.disabled = configArea.readOnly = locked;
 			templateButton.disabled = locked || !config.template;
-			passwordInput.disabled = passwordButton.disabled = locked || config.source !== 'current';
 			if (editor)
 				editor.setOption('readOnly', locked);
 		}
@@ -189,19 +140,17 @@ return view.extend({
 		templateButton.addEventListener('click', function() {
 			if (!canDiscard())
 				return;
-			message.textContent = passwordMessage.textContent = '';
+			message.textContent = '';
 			showConfig(config.template, false);
 		});
 		reloadButton.addEventListener('click', function() {
 			if (!canDiscard())
 				return;
 			setBusy(true);
-			passwordMessage.textContent = '';
 			return refreshConfig().finally(function() { setBusy(false); });
 		});
 		saveButton.addEventListener('click', function() {
 			setBusy(true);
-			passwordMessage.textContent = '';
 			message.textContent = _('Saving...');
 			return callSetManualConfig(content(), config.revision).then(function(result) {
 				if (!result.saved) {
@@ -215,36 +164,6 @@ return view.extend({
 				});
 			}).catch(function() {
 				message.textContent = _('Save failed');
-			}).finally(function() { setBusy(false); });
-		});
-		passwordButton.addEventListener('click', function() {
-			message.textContent = '';
-			if (dirty()) {
-				passwordMessage.textContent = _('Save or reload your YAML changes before changing the password.');
-				return;
-			}
-			var password = passwordInput.value;
-			if (!password) {
-				passwordMessage.textContent = _('New password') + ' ' + _('is empty');
-				return;
-			}
-
-			setBusy(true);
-			passwordMessage.textContent = _('Changing password...');
-			return loadBcrypt().then(function(bcrypt) {
-				var hash = bcrypt.hashSync(password);
-				password = null;
-				passwordInput.value = '';
-				return callChangeWebPassword(hash, config.revision);
-			}).then(function(result) {
-				if (!result.changed) {
-					passwordMessage.textContent = failure(result, _('Password change failed'));
-					return;
-				}
-				passwordMessage.textContent = _('Password changed');
-				return refreshConfig();
-			}).catch(function() {
-				passwordMessage.textContent = _('Password change failed');
 			}).finally(function() { setBusy(false); });
 		});
 		showConfig(config.content || '', true);
@@ -261,7 +180,7 @@ return view.extend({
 				]),
 				editorWrap,
 				E('div', { 'class': 'agh-path' }, initial.path || ''),
-				E('div', { 'class': 'agh-head' }, [passwordPanel, message, saveButton])
+				E('div', { 'class': 'agh-head' }, [message, saveButton])
 			])
 		]);
 		loadCodeMirror().then(function(CodeMirror) {

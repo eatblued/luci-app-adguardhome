@@ -7,6 +7,117 @@
 'require ui';
 'require view/adguardhome/status as status';
 
+var callManualConfig = rpc.declare({
+	object: 'luci.adguardhome',
+	method: 'getManualConfig',
+	expect: { '': {} },
+	reject: true
+});
+
+var callChangeWebPassword = rpc.declare({
+	object: 'luci.adguardhome',
+	method: 'changeWebPassword',
+	params: [ 'hash', 'revision' ],
+	expect: { '': {} },
+	reject: true
+});
+
+var bcryptLoader;
+
+function loadBcrypt() {
+	if (window.TwinBcrypt)
+		return Promise.resolve(window.TwinBcrypt);
+
+	if (!bcryptLoader) {
+		bcryptLoader = new Promise(function(resolve, reject) {
+			var script = document.createElement('script');
+			script.src = L.resource('twin-bcrypt.min.js');
+			script.onload = function() {
+				if (window.TwinBcrypt)
+					resolve(window.TwinBcrypt);
+				else
+					reject(new Error('bcrypt unavailable'));
+			};
+			script.onerror = reject;
+			document.head.appendChild(script);
+		}).catch(function(error) {
+			bcryptLoader = null;
+			throw error;
+		});
+	}
+
+	return bcryptLoader;
+}
+
+function renderPasswordPanel() {
+	var input = E('input', {
+		type: 'password', id: 'agh-web-password', autocomplete: 'new-password',
+		placeholder: _('New password'), 'aria-label': _('New password'), spellcheck: 'false'
+	});
+	var submit = E('button', { type: 'button', 'class': 'btn cbi-button cbi-button-apply' }, _('Change password'));
+	var notice = E('span', { role: 'status', 'aria-live': 'polite' });
+	var panel = E('details', { 'class': 'agh-password' }, [
+		E('summary', {}, _('Change browser management password')),
+		E('div', { 'class': 'agh-password-row' }, [input, submit]),
+		notice
+	]);
+	var busy = false;
+	function sync() {
+		input.disabled = busy || !L.hasViewPermission();
+		submit.disabled = input.disabled || !input.value;
+	}
+	panel.ontoggle = function() {
+		if (!panel.open) {
+			input.value = '';
+			notice.textContent = '';
+			sync();
+		}
+	};
+	input.oninput = function() { notice.textContent = ''; sync(); };
+	input.onkeydown = function(event) {
+		if (event.key === 'Enter' && !event.isComposing) {
+			event.preventDefault();
+			event.stopPropagation();
+			submit.click();
+		}
+	};
+	submit.onclick = async function() {
+		if (busy || !input.value || !L.hasViewPermission()) return;
+		busy = true;
+		sync();
+		notice.className = '';
+		notice.textContent = _('Changing password...');
+		try {
+			var config = await callManualConfig();
+			if (config.source !== 'current' || !config.revision) {
+				notice.className = 'error';
+				notice.textContent = _('Unable to read config');
+				return;
+			}
+			var bcrypt = await loadBcrypt();
+			if (!panel.open || !input.value) return;
+			var hash = bcrypt.hashSync(input.value);
+			input.value = '';
+			var result = await callChangeWebPassword(hash, config.revision);
+			notice.className = result.changed ? 'ok' : 'error';
+			if (result.changed) notice.textContent = _('Password changed');
+			else if (result.reason === 'busy') notice.textContent = _('Another core task is running. This operation did not start. Try again when it finishes.');
+			else if (result.reason === 'reload_failed') notice.textContent = _('Service reload failed. Reload the configuration to check the saved changes.');
+			else if (result.reason === 'conflict') notice.textContent = _('Configuration changed. Please try again.');
+			else notice.textContent = _('Password change failed');
+		} catch (err) {
+			notice.className = 'error';
+			notice.textContent = _('Password change failed');
+		} finally {
+			input.value = '';
+			busy = false;
+			sync();
+		}
+	};
+	sync();
+	return panel;
+}
+
 var callInterfaces = rpc.declare({
 	object: 'luci.adguardhome',
 	method: 'getInterfaces',
@@ -445,6 +556,7 @@ return view.extend({
 				if (field) paths.appendChild(field);
 			});
 			settingsFields.appendChild(sharedStatus.feedback);
+			settingsFields.appendChild(renderPasswordPanel());
 			settingsFields.appendChild(paths);
 			node.appendChild(updatePanel);
 

@@ -11,7 +11,7 @@ with sync_playwright() as runtime:
     page.add_style_tag(path=RESOURCES / 'codemirror/lib/codemirror.css')
     page.add_script_tag(path=RESOURCES / 'codemirror/lib/codemirror.js')
     page.add_script_tag(path=RESOURCES / 'codemirror/mode/yaml/yaml.js')
-    page.evaluate(r'''async source => {
+    page.evaluate(r'''async ([source,base]) => {
         function E(tag, attrs, children) {
             const el = document.createElement(tag);
             for (const [key, value] of Object.entries(attrs || {})) el.setAttribute(key, value);
@@ -43,22 +43,29 @@ with sync_playwright() as runtime:
             {resource: () => 'data:text/css,', hasViewPermission: () => true}, E, x => x);
         for (let i = 0; i < 2; i++)
             document.body.append(view.render(await view.load()));
+        const create = new Function('rpc','L','E','_',base.split('var callInterfaces =')[0]+'return renderPasswordPanel;')(
+            rpc,{hasViewPermission:()=>true},E,x=>x);
+        document.body.prepend(create());
         window.editor = i => document.querySelectorAll('.CodeMirror')[i].CodeMirror;
-    }''', (RESOURCES / 'view/adguardhome/manual.js').read_text())
+    }''', [(RESOURCES / 'view/adguardhome'/name).read_text() for name in ('manual.js','base.js')])
     cards = page.locator('.agh-manual-card')
     first, second = cards.nth(0), cards.nth(1)
-    password = first.locator('input[type=password]')
-    change = first.get_by_role('button', name='Change password')
+    expect(cards.locator('input[type=password]')).to_have_count(0)
+    panel = page.locator('.agh-password')
+    password = panel.locator('input[type=password]')
+    change = panel.get_by_role('button', name='Change password')
     save = first.get_by_role('button', name='Save & Apply')
-    first.locator('summary').click()
+    panel.locator('summary').click()
     password.fill('test')
     page.evaluate('window.hold = new Promise(resolve => window.resume = resolve); void 0')
     change.click()
-    expect(save).to_be_disabled()
-    expect(first.get_by_role('button', name='Reload Config')).to_be_disabled()
-    assert page.evaluate("editor(0).getOption('readOnly')")
+    expect(change).to_be_disabled()
+    expect(password).to_be_disabled()
     page.evaluate('resume()')
-    expect(first).to_contain_text('Password changed')
+    expect(panel).to_contain_text('Password changed')
+    expect(password).to_have_value('')
+    assert page.evaluate('writes[0]') == {'hash':'new','revision':'1'}
+    first.get_by_role('button', name='Reload Config').click()
     expect(save).to_be_enabled()
     assert page.evaluate('editor(0).getValue()') == 'password: new\n'
     page.evaluate('editor(0).undo()')
@@ -80,19 +87,19 @@ with sync_playwright() as runtime:
     assert page.evaluate('editor(1).getValue()') == page.evaluate('disk.content')
 
     first.get_by_role('button', name='Use template').click()
-    password.fill('another')
-    change.click()
-    expect(first).to_contain_text('Save or reload your YAML changes')
     assert page.evaluate('writes.length') == 3
-    assert page.evaluate('editor(0).getValue()') == 'password: template\n'
     page.once('dialog', lambda dialog: dialog.accept())
-    first.get_by_role('button', name='Reload Config').click()
     page.evaluate('window.failRead = true')
-    change.click()
+    first.get_by_role('button', name='Reload Config').click()
     expect(first).to_contain_text('Unable to read config')
     expect(save).to_be_disabled()
-    expect(change).to_be_disabled()
+    password.fill('another')
+    change.click()
+    expect(panel).to_contain_text('Password change failed')
+    expect(password).to_have_value('')
+    assert page.evaluate('writes.length') == 3
     page.evaluate('window.failRead = false')
+    page.once('dialog', lambda dialog: dialog.accept())
     first.get_by_role('button', name='Reload Config').click()
     expect(save).to_be_enabled()
     browser.close()

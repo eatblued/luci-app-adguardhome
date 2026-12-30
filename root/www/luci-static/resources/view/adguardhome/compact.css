@@ -71,10 +71,14 @@
 .agh-update-log { margin-bottom:16px }
 .agh-editor-wrap { border:1px solid var(--agh-line); border-radius:12px; overflow:hidden }
 .agh-path { padding:12px 0 0; color:var(--agh-muted); font-size:13px }
-.agh-password { border:0!important }
-.agh-password summary { min-height:38px; padding:0 12px; border:1px solid var(--agh-line) }
-.agh-password[open] { width:100% }
-.agh-password[open] summary { margin-bottom:10px }
+.agh-password-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; max-width:460px; margin:0 0 16px auto }
+#view .agh-password .btn.cbi-button-apply { background:#7959d2; color:white; border-color:transparent; white-space:nowrap; min-height:38px }
+.agh-password [role=status]:not(:empty) { display:block; font-size:13px; text-align:right; margin:-6px 0 14px }
+.agh-password .ok { color:var(--agh-ok) }
+@media(max-width:480px) {
+	.agh-password-row { grid-template-columns:minmax(0,1fr) }
+	.agh-password [role=status]:not(:empty) { text-align:left }
+}
 .agh-backup-timeline { list-style:none; padding:0; margin:0 }
 .agh-backup-row { padding:14px 0; border-top:1px solid var(--agh-line); margin:0 }
 .agh-backup-info { display:flex; flex-direction:column-reverse; gap:3px; margin-right:auto; overflow-wrap:anywhere; min-width:0 }
@@ -176,4 +180,7 @@
 	.agh-seg, #view .agh-filters input[type=search] { width:100% }
 	#view .agh-seg button { flex:1; padding:0 5px }
 	.agh-log-controls .agh-toolbar { gap:8px }
+}
+.agh-compact-card .agh-password summary::before {
+	mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3M12 14v3'/%3E%3C/svg%3E");
 }

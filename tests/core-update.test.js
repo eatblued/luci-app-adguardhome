@@ -38,7 +38,7 @@ async function renderUpdateView(rpc, translate = text => text, options = {}) {
 	const page = new Function('view', 'form', 'poll', 'rpc', 'status', 'L', 'E', '_', 'ui', 'request', source)(
 		{ extend: obj => obj }, form, { add: fn => { poll = fn; } }, rpc,
 		{ render: cb => { showCore = cb; return { node: {}, refresh() {} }; } },
-		{ resource: name => name, env: { cgi_base: '/cgi-bin' } },
+		{ resource: name => name, hasViewPermission: () => true, env: { cgi_base: '/cgi-bin' } },
 		element, translate, ui, options.request);
 	await page.render({});
 	return {

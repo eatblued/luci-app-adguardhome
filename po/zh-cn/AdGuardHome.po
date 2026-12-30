@@ -574,8 +574,6 @@ msgstr "服务重载失败. 请重新载入配置, 确认已保存的更改."
 msgid "Discard unsaved YAML changes?"
 msgstr "放弃尚未保存的 YAML 修改?"
 
-msgid "Save or reload your YAML changes before changing the password."
-msgstr "YAML 有未保存的修改. 请先保存或重新载入配置, 再修改密码."
 
 msgid "Service reload failed; previous config restored."
 msgstr "服务重载失败，已恢复原配置。"
@@ -669,3 +667,6 @@ msgstr "存储位置"
 
 msgid "Answer"
 msgstr "解析"
+
+msgid "Configuration changed. Please try again."
+msgstr "配置已变更，请重试。"
