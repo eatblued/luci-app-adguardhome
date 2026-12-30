@@ -17,16 +17,17 @@ with sync_playwright() as runtime:
         window.calls=0;
         const data = ['debug','info','warn','error','fatal'].map(k=>'2026/12/30 20:01:02.000000 123#25 ['+k+'] <img src=x> '+k).join('\n');
         const rpc={declare:spec=>async()=>{calls++;return {content_b64:btoa(data),reset:true,offset:data.length,identity:'file'}}};
-        const poll={add(fn,seconds){if(seconds!==5)throw Error();window.tick=fn},remove(){window.tick=null}};
+        const poll={add(fn,seconds){if(seconds!==10)throw Error();window.tick=fn},remove(){window.tick=null}};
         window.view=new Function('view','rpc','poll','L','E','_',source)({extend:x=>x},rpc,poll,{resource:()=> 'data:text/css,'},E,x=>x);
         document.body.append(E('div',{id:'view'},view.render()));
     }''', (view/'log.js').read_text())
     lines=page.locator('.agh-line')
-    expect(lines).to_have_count(5)
+    expect(lines).to_have_count(4)
+    expect(lines.first.locator('b:first-child + time + span')).to_have_count(1)
     expect(page.locator('img,select,a,textarea')).to_have_count(0)
     expect(lines.first.locator('time')).to_have_text('20:01:02')
     expect(lines.first.locator('b')).to_have_text('Fatal')
-    for i,n in enumerate([5,1,1,2]):
+    for i,n in enumerate([4,1,1,2]):
         page.locator('.agh-seg button').nth(i).click()
         expect(lines).to_have_count(n)
     page.get_by_role('searchbox').fill('ERROR')

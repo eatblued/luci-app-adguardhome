@@ -646,8 +646,8 @@ msgstr "刷新"
 msgid "Search logs"
 msgstr "搜索日志"
 
-msgid "All"
-msgstr "全部"
+msgid "Summary"
+msgstr "摘要"
 
 msgid "entries"
 msgstr "条"

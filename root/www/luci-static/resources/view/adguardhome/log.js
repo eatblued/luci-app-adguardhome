@@ -20,6 +20,25 @@ function parseLine(line) {
 		body: m[4], search: (line + ' ' + label).toLowerCase() };
 }
 
+// Only use complete resource records. Never join fragments across concurrent requests.
+function summarize(entries) {
+	var seen = new Set(), summary = [];
+	for (var e of entries) {
+		if (e.level === 'debug') {
+			var match = e.body.match(/^dnsproxy: out line_num=\d+ line="([^;"\\\s]+)\\t\d+\\tIN\\t(A|AAAA|CNAME)\\t([^"\\\s]+)"$/);
+			if (!match) continue;
+			var body = match[1].replace(/\.$/, '') + ' → ' + match[3].replace(/\.$/, '');
+			if (seen.has(body)) continue;
+			seen.add(body);
+			summary.push(Object.assign({}, e, {body: body, search: body.toLowerCase() + ' ' + e.label}));
+		} else if (e.body.trim()) {
+			// Do not drop repeated warnings or errors.
+			summary.push(e);
+		}
+	}
+	return summary;
+}
+
 return view.extend({
 	handleSave: null,
 	handleSaveApply: null,
@@ -32,7 +51,7 @@ return view.extend({
 		var note = E('div', { 'class': 'agh-stamp', role: 'status' });
 		var list = E('div', { 'class': 'agh-lines', tabindex: '0', 'aria-label': _('Runtime log') });
 		var filters = ['', 'debug', 'warn', 'error'];
-		var buttons = [_('All'), _('Debug'), _('Warning'), _('Error')].map(function(label, i) {
+		var buttons = [_('Summary'), _('Debug'), _('Warning'), _('Error')].map(function(label, i) {
 			var btn = E('button', { type: 'button', 'aria-pressed': String(i === 0) }, label);
 			btn.onclick = function() {
 				level = filters[i];
@@ -41,16 +60,16 @@ return view.extend({
 			};
 			return btn;
 		});
-		var level = '', offset = 0, identity = '', bytes = new Uint8Array(), entries = [];
+		var level = '', offset = 0, identity = '', bytes = new Uint8Array(), entries = [], summary = [];
 		var stamp = '', failed = false, busy = false;
 		function draw(reset) {
 			var query = search.value.trim().toLowerCase();
-			var shown = entries.filter(function(e) {
-				return (!level || e.level === level || (level === 'error' && e.level === 'fatal')) &&
-					e.search.includes(query);
-			});
+			var pool = level ? entries.filter(function(e) {
+				return level === e.level || (level === 'error' && e.level === 'fatal');
+			}) : summary;
+			var shown = pool.filter(function(e) { return e.search.includes(query); }).slice(0, 200);
 			note.textContent = (failed ? _('Unable to read runtime log') + ' · ' : '') +
-				stamp + ' · ' + shown.length + ' / ' + entries.length + ' ' + _('entries') + ' · ' + _('Newest first');
+				stamp + ' · ' + shown.length + ' / ' + pool.length + ' ' + _('entries') + ' · ' + _('Newest first');
 			var pos = reset ? 0 : list.scrollTop;
 			var rows = document.createDocumentFragment();
 			shown.forEach(function(e) {
@@ -59,10 +78,10 @@ return view.extend({
 				time.textContent = e.time;
 				tag.textContent = e.label;
 				message.textContent = e.body;
-				rows.appendChild(E('div', { 'class': 'agh-line ' + e.level }, [time, tag, message]));
+				rows.appendChild(E('div', { 'class': 'agh-line ' + e.level }, [tag, time, message]));
 			});
 			if (!shown.length && !failed)
-				rows.appendChild(E('span', {}, entries.length ? _('No matching entries') : _('No log entries')));
+				rows.appendChild(E('span', {}, pool.length ? _('No matching entries') : _('No log entries')));
 			list.replaceChildren(rows);
 			list.scrollTop = pos;
 		}
@@ -79,8 +98,10 @@ return view.extend({
 				for (var i = 0; i < chunk.length; i++) next[keep + i] = chunk.charCodeAt(i);
 				var lines = new TextDecoder().decode(next).replace(/\0/g, '').split(/\r?\n/);
 				if (result.offset > next.length) lines.shift();
-				if (replace || chunk.length)
-					entries = lines.filter(Boolean).slice(-200).reverse().map(parseLine);
+				if (replace || chunk.length) {
+					entries = lines.filter(Boolean).reverse().map(parseLine);
+					summary = summarize(entries);
+				}
 				bytes = next;
 				offset = result.offset;
 				identity = result.identity;
@@ -96,8 +117,8 @@ return view.extend({
 		search.oninput = function() { draw(true); };
 		refresh.onclick = update;
 		auto.onchange = function() { if (auto.checked) update(); };
-		this.tick = function() { if (auto.checked) return update(); };
-		poll.add(this.tick, 5);
+		this.tick = function() { if (auto.checked && !document.hidden && list.scrollTop === 0) return update(); };
+		poll.add(this.tick, 10);
 		update();
 
 		return E('div', {}, [

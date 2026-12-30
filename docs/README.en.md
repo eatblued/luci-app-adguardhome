@@ -34,7 +34,7 @@ Manage AdGuard Home in OpenWrt's LuCI interface. LuCI pages are rewritten in Jav
 - Before backing up or restoring YAML, the plugin runs the core’s `--check-config`. A failed check stops the operation. If the core is missing, the operation continues and LuCI reports that validation was skipped.
 - DNS handling through firewall forwarding, dnsmasq upstream, or port 53 replacement
 - YAML configuration editing, validation, and web login password changes
-- Verbose logs in `/tmp/AdGuardHome.log` rotate at 2 MiB with two backups and disappear on reboot. Startup applies the log settings to YAML. Logs may contain client addresses and query names. The read-only viewer supports filtering, search and five-second refresh.
+- Verbose logs in `/tmp/AdGuardHome.log` rotate at 2 MiB with two backups and disappear on reboot. Startup applies the log settings to YAML. Logs may contain client addresses and query names. The read-only viewer supports filtering, search and ten-second refresh, paused while scrolling through history. Summary condenses DNS replies and preserves warnings. Debug shows raw messages. Each view displays up to 200 matches from the latest 256 KiB.
 
 > [!TIP]
 > **Quick installation**

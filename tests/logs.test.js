@@ -76,3 +76,28 @@ test('运行日志只读传输、有界读取、UTF-8 与文件轮转', { timeou
 		fs.readFileSync(path.join(root, 'root/www/luci-static/resources/view/adguardhome/log.js'), 'utf8')
 	);
 });
+
+test('摘要按完整 DNS 回答去重，调试原文与重复告警保留', () => {
+	const assert = require('node:assert/strict');
+	const source = require('node:fs').readFileSync(require('node:path').resolve(__dirname,
+		'../root/www/luci-static/resources/view/adguardhome/log.js'), 'utf8');
+	const api = new Function('rpc', '_', source.slice(0, source.indexOf('return view.extend')) +
+		'return {parseLine, summarize}')({declare() {}}, x => x);
+	const record = (name, type, value) => '[debug] dnsproxy: out line_num=8 line="' +
+		name + '.\\t42\\tIN\\t' + type + '\\t' + value + '"';
+	const lines = [
+		record('example.test', 'A', '192.0.2.1'),
+		'[debug] dnsproxy: out line_num=9 line=""',
+		'[debug] dnsproxy: out line_num=6 line=";; ANSWER SECTION:"',
+		record('example.test', 'A', '192.0.2.1'),
+		record('example.test', 'AAAA', '2001:db8::1'),
+		record('alias.test', 'CNAME', 'example.test.'),
+		'[warn] retry', '[warn] retry', '[error] failed', '[info] ready'
+	].map((s,i) => api.parseLine('2026/12/30 21:00:0'+i+'.123456 12#34 '+s));
+	assert.deepEqual(api.summarize(lines).map(e => e.body), [
+		'example.test → 192.0.2.1', 'example.test → 2001:db8::1', 'alias.test → example.test',
+		'retry', 'retry', 'failed', 'ready'
+	]);
+	assert.equal(lines.length, 10);
+	assert.match(lines[0].body, /line_num=8/);
+});
