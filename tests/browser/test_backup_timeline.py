@@ -1,5 +1,4 @@
 """用真实 DOM 验证操作列对齐, 备份期间的按钮和反馈, 以及恢复和删除的目标记录."""
-import base64
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
@@ -117,41 +116,18 @@ with sync_playwright() as runtime:
 
     page.evaluate("() => { historyData.config_exists = true; return refreshHistory(); }")
     expect(create_config).to_be_visible()
-    wide_positions = []
+    # Header actions belong to the card. Restoration actions stay with their record.
     for width in (1120, 1440, 700, 390, 320):
         page.set_viewport_size({'width': width, 'height': 850})
-        if width > 760:
-            first_action = create_core.bounding_box()['x']
-            wide_positions.append(first_action)
-            last_label = rows.locator('time, .agh-backup-source, .agh-backup-file').evaluate_all(
-                'labels => Math.max(...labels.map(label => label.getBoundingClientRect().right))')
-            assert 0 <= first_action - last_label <= 40, (width, last_label, first_action)
-        for part, create in [('core', create_core), ('config', create_config)]:
-            header = create.bounding_box()
-            for i, entry in enumerate(entries):
-                if not entry['has_' + part]:
-                    continue
-                box = restore_button(i, part).bounding_box()
-                assert abs(box['x'] - header['x']) <= 1, (width, i, part, header, box)
-                assert abs(box['width'] - header['width']) <= 1, (width, i, part, header, box)
-        delete_x = delete_button(0).bounding_box()['x']
-        config_box = create_config.bounding_box()
-        both = restore_button(2, 'both').bounding_box()
-        core = restore_button(2, 'core').bounding_box()
-        config = restore_button(2, 'config').bounding_box()
-        if width <= 480:
-            assert both['y'] >= core['y'] + core['height']
-            assert abs(both['x'] - core['x']) <= 1
-            assert abs(both['x'] + both['width'] - config['x'] - config['width']) <= 1
-        else:
-            assert both['x'] >= config['x'] + config['width']
-        assert delete_x >= both['x'] + both['width']
-        assert delete_x >= config_box['x'] + config_box['width']
-        for i in range(len(entries)):
-            box = delete_button(i).bounding_box()
-            assert abs(box['x'] - delete_x) <= 1 and box['x'] + box['width'] <= width, (width, i, box)
-    assert abs(wide_positions[0] - wide_positions[1]) <= 1, wide_positions
-
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert create_core.bounding_box()['y'] < rows.first.bounding_box()['y']
+        for row in rows.all():
+            boxes = [b.bounding_box() for b in row.locator('button').all()]
+            for j, a in enumerate(boxes):
+                assert a and 0 <= a['x'] and a['x'] + a['width'] <= width
+                for b in boxes[j+1:]:
+                    assert a['y'] + a['height'] <= b['y'] or a['x'] + a['width'] <= b['x']
+    page.set_viewport_size({'width': 1120, 'height': 850})
     restore_button(3, 'core').click()
     expect(dialog.get_by_role('button', name='Restore core')).to_be_visible()
     dialog.get_by_role('button', name='Cancel').click()
@@ -230,25 +206,9 @@ with sync_playwright() as runtime:
     assert page.evaluate('actions')[-1] == ['restore-core', entries[1]['id']]
     finish_action('restored')
 
-    def background_chroma(button):
-        # 读取浏览器渲染后的背景像素, 兼容主题颜色和 CSS 滤镜.
-        png = base64.b64encode(button.screenshot()).decode('ascii')
-        return page.evaluate("""async png => {
-            const image = new Image();
-            image.src = 'data:image/png;base64,' + png;
-            await image.decode();
-            const canvas = document.createElement('canvas');
-            canvas.width = image.width;
-            canvas.height = image.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(image, 0, 0);
-            const [r, g, b] = ctx.getImageData(4, Math.floor(image.height / 2), 1, 1).data;
-            return Math.max(r, g, b) - Math.min(r, g, b);
-        }""", png)
-
     controls = page.locator('.agh-backup-layout button').all()
     boxes = [button.bounding_box() for button in controls]
-    assert background_chroma(create_core) > 40
+    expect(create_core).to_be_enabled()
     page.evaluate("() => { window.startGate = new Promise(resolve => { window.allowStart = resolve; }); }")
     create_core.click()
     assert page.evaluate('actions')[-1] == ['backup-core', '']
@@ -262,7 +222,7 @@ with sync_playwright() as runtime:
             button.evaluate('el => el.click()')
         expect(dialog).to_have_count(0)
         assert page.evaluate('actions') == expected_actions
-        assert background_chroma(create_core) < 15
+        expect(create_core).to_be_disabled()
         expect(feedback).to_have_text('')
 
     check_busy_controls()
@@ -273,7 +233,7 @@ with sync_playwright() as runtime:
     finish_action('backed_up')
     for button in controls:
         expect(button).to_be_enabled()
-    assert background_chroma(create_core) > 40
+    expect(create_core).to_be_enabled()
     for state, label in [('rollback_failed', 'Rollback incomplete. The previous files are kept for the next attempt.'),
                          ('rollback_start_failed', 'The previous files were restored, but the original service failed to start.')]:
         page.evaluate("state => { historyData.state = state; return refreshHistory(); }", state)

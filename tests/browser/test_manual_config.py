@@ -50,6 +50,7 @@ with sync_playwright() as runtime:
     password = first.locator('input[type=password]')
     change = first.get_by_role('button', name='Change password')
     save = first.get_by_role('button', name='Save & Apply')
+    first.locator('summary').click()
     password.fill('test')
     page.evaluate('window.hold = new Promise(resolve => window.resume = resolve); void 0')
     change.click()

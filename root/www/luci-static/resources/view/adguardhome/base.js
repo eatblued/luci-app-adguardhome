@@ -108,8 +108,7 @@ return view.extend({
 
 		s = m.section(
 			form.TypedSection,
-			'AdGuardHome',
-			_('Basic Settings')
+			'AdGuardHome'
 		);
 
 		s.anonymous = true;
@@ -117,13 +116,6 @@ return view.extend({
 		s.renderContents = function(cfgsections, nodes) {
 			var card = form.TypedSection.prototype.renderContents.call(this, cfgsections, nodes);
 			card.classList.add('agh-compact-card', 'agh-base-card');
-			var label = 'LuCI AdGuard Home ' + status.pluginVersion;
-			card.appendChild(E('div', { 'class': 'agh-plugin-version' }, E('a', {
-				'href': status.repositoryURL,
-				'target': '_blank',
-				'rel': 'noopener noreferrer',
-				'aria-label': 'GitHub · ' + label
-			}, label)));
 			return card;
 		};
 
@@ -211,10 +203,10 @@ return view.extend({
 			self.sharedStatus = sharedStatus;
 
 			var updateButton = E('button', {
-				'class': 'btn cbi-button cbi-button-apply', 'type': 'button'
+				'class': 'btn cbi-button agh-update', 'type': 'button'
 			}, _('Update core'));
 			var forceButton = E('button', {
-				'class': 'btn cbi-button', 'type': 'button'
+				'class': 'btn cbi-button agh-force', 'type': 'button'
 			}, _('Force update'));
 			var uploadButton = E('button', {
 				'class': 'btn cbi-button', 'type': 'button'
@@ -239,12 +231,12 @@ return view.extend({
 			var logOptions = E('label', { 'class': 'agh-update-options', 'style': 'display:none;' }, [
 				reverseLog, E('span', {}, _('reverse'))
 			]);
-			var updatePanel = E('div', { 'class': 'cbi-value' }, [
-				E('div', { 'class': 'cbi-value-title' }, _('Upgrade Core')),
-				E('div', { 'class': 'cbi-value-field' }, E('div', { 'class': 'agh-update-content' }, [
-					E('div', { 'class': 'agh-toolbar' }, [updateButton, forceButton, uploadButton, updateMessage]),
-					packageNote, logOptions, updateLog
-				]))
+			var updatePanel = E('div', { 'class': 'agh-compact-card agh-core' }, [
+				E('div', { 'class': 'agh-head' }, [
+					E('div', { 'class': 'agh-title chip' }, [ _('Core management'), sharedStatus.version ]),
+					E('div', { 'class': 'agh-toolbar' }, [updateButton, uploadButton, forceButton])
+				]),
+				updateMessage, packageNote, logOptions, updateLog
 			]);
 			var lastLog = '';
 			var starting = false;
@@ -443,19 +435,22 @@ return view.extend({
 			}, 1);
 			var settingsCard = node.querySelector('.cbi-section');
 			var settingsFields = settingsCard.querySelector('.cbi-section-node') || settingsCard;
-			settingsFields.appendChild(updatePanel);
-			node.insertBefore(sharedStatus.node, node.firstChild);
+			var header = E('div', { 'class': 'agh-head' }, [
+				E('div', { 'class': 'agh-title shield' }, [ 'AdGuard Home', sharedStatus.service ])
+			]);
+			settingsCard.insertBefore(header, settingsCard.firstChild);
+			var paths = E('details', {}, [E('summary', {}, _('Path settings'))]);
+			['binpath', 'configpath', 'workdir'].forEach(function(name) {
+				var field = node.querySelector('[data-name="' + name + '"]');
+				if (field) paths.appendChild(field);
+			});
+			settingsFields.appendChild(sharedStatus.feedback);
+			settingsFields.appendChild(paths);
+			node.appendChild(updatePanel);
 
 			var portInput = node.querySelector('[data-name="httpport"] input');
-			var portField = node.querySelector('[data-name="httpport"] .cbi-value-field');
-			if (portInput && portField) {
-				var webLink = E('input', {
-					'type': 'button',
-					'style': 'width:210px;border-color:Teal;text-align:center;font-weight:bold;color:#337ab7;background:#ffc800;',
-					'target': '_blank',
-					'value': _('AdGuardHome Web')
-				});
-				var linkWrap = E('div', { 'style': 'margin-top:0.35rem;' }, webLink);
+			if (portInput) {
+				var webLink = E('button', { 'type': 'button', 'class': 'btn agh-open' }, _('Open dashboard'));
 				var host = window.location.hostname;
 				if (host.indexOf(':') >= 0 && host.charAt(0) !== '[')
 					host = '[' + host + ']';
@@ -463,14 +458,13 @@ return view.extend({
 				function updateWebLink() {
 					var port = portInput.value.trim();
 					var valid = /^[0-9]+$/.test(port) && +port >= 1 && +port <= 65535;
-					webLink.value = _('AdGuardHome Web') + ': ' + port;
 					webLink.onclick = valid ? function() {
-						window.open('http://' + host + ':' + port + '/');
+						window.open('http://' + host + ':' + port + '/', '_blank', 'noopener,noreferrer');
 					} : null;
-					webLink.style.display = valid ? 'inline-block' : 'none';
+					webLink.disabled = !valid;
 				}
 
-				portField.appendChild(linkWrap);
+				header.appendChild(webLink);
 				portInput.addEventListener('input', updateWebLink);
 				updateWebLink();
 			}

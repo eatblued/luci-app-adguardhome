@@ -3,7 +3,6 @@
 'require form';
 'require poll';
 'require rpc';
-'require view/adguardhome/status as status';
 
 var callRuntimeLog = rpc.declare({
 	object: 'luci.adguardhome',
@@ -79,7 +78,6 @@ return view.extend({
 		o.rmempty = true;
 
 		return m.render().then(function(settingsNode) {
-			var sharedStatus = status.render();
 			var logLimit = 262144;
 			var content = decodeLog(initialLog).slice(-logLimit);
 			var identity = initialLog.identity || '';
@@ -89,12 +87,8 @@ return view.extend({
 			var localtime = initialLog.localtime;
 			var reverse = true;
 			var convertTime = localtime;
-			var logArea = E('textarea', {
-				'class': 'cbi-input-textarea',
-				'rows': 16,
-				'readonly': 'readonly',
-				'style': 'width:100%;box-sizing:border-box;'
-			});
+			var logArea = E('div', { 'class': 'agh-lines', 'tabindex': '0', 'aria-label': _('Runtime log') });
+			var displayedLog = null;
 			var toggleStyle = 'margin:0 0.35em 0 0;height:auto;flex:none;';
 			var reverseToggle = E('input', { 'type': 'checkbox', 'checked': true, 'style': toggleStyle });
 			var timeToggle = E('input', { 'type': 'checkbox', 'checked': true, 'style': toggleStyle });
@@ -133,7 +127,36 @@ return view.extend({
 
 			function renderLog() {
 				var displayed = convertTime ? localizeTimestamps(content) : content;
-				logArea.value = reverse ? displayed.split('\n').reverse().join('\n') : displayed;
+				if (!localtime) {
+					// logread -e also matches LuCI login URLs containing the service name.
+					displayed = displayed.split('\n').filter(function(line) {
+						return !/\bdispatcher: luci: .*\/admin\/services\/AdGuardHome(?:\/|\s|$)/.test(line);
+					}).join('\n');
+				}
+				var next = reverse ? displayed.split('\n').reverse().join('\n') : displayed;
+				if (displayedLog === next) return;
+				displayedLog = next;
+				var rows = next.split(/\r?\n/).filter(Boolean);
+				if (rows.length > 1500) rows = reverse ? rows.slice(0, 1500) : rows.slice(-1500);
+				var position = logArea.scrollTop;
+				logArea.replaceChildren(...rows.map(function(line) {
+					var sys = line.match(/^(\w{3} \w{3}\s+\d+) (\d\d:\d\d:\d\d) (\d{4}) \w+\.(\w+) (.*)$/i);
+					if (sys) line = sys[5];
+					var parts = line.match(/^(?:(\d{4}[\/-]\d\d[\/-]\d\d)\s+(\d\d:\d\d:\d\d)(?:\.\d+)?\s+)?(?:\[(info|warn|warning|error|debug|fatal)\]\s*)?(.*)$/i);
+					if (!parts) return document.createTextNode(line);
+					var level = (parts[3] || (sys && sys[4]) || '').toLowerCase();
+					if (level === 'err' || level === 'crit') level = 'error';
+					if (level === 'notice') level = 'info';
+					var label = {info: _('Info'), warn: _('Warning'), warning: _('Warning'),
+						error: _('Error'), fatal: _('Fatal'), debug: _('Debug')}[level] || '';
+					var body = E('span');
+					body.textContent = parts[4];
+					return E('div', { 'class': 'agh-line ' + level }, [
+						E('time', { 'title': sys ? sys[1] + ' ' + sys[3] : parts[1] || '' }, sys ? sys[2] : parts[2] || ''), E('b', {}, label), body
+					]);
+				}));
+				if (!rows.length && enabled) logArea.appendChild(E('span', { 'class': 'agh-empty' }, _('No log entries')));
+				logArea.scrollTop = position;
 			}
 
 			function downloadLog() {
@@ -141,13 +164,13 @@ return view.extend({
 				var link = document.createElement('a');
 				link.download = 'AdGuardHome' + (now.getMonth() + 1) + '-' + now.getDate() + '-' +
 					pad(now.getHours()) + '_' + pad(now.getMinutes()) + '.log';
-				link.href = URL.createObjectURL(new Blob([logArea.value], { type: 'text/plain' }));
+				link.href = URL.createObjectURL(new Blob([displayedLog], { type: 'text/plain' }));
 				link.click();
 				URL.revokeObjectURL(link.href);
 			}
 
 			var clearButton = E('button', {
-				'class': 'btn cbi-button cbi-button-apply', 'type': 'button'
+				'class': 'btn cbi-button cbi-button-remove', 'type': 'button'
 			}, _('dellog'));
 			var downloadButton = E('button', {
 				'class': 'btn cbi-button', 'type': 'button'
@@ -188,21 +211,19 @@ return view.extend({
 			if (logPath)
 				logPath.title = _('If set to "syslog", write to system log; if empty, disable file logging');
 			var logControls = E('div', { 'class': 'agh-log-controls' }, [
-				E('div', { 'class': 'agh-toolbar agh-log-toggles' }, [
-					reverseLabel, timeLabel, verboseLabel, verboseMessage, message
+				E('div', { 'class': 'agh-head' }, [
+					E('div', { 'class': 'agh-title log' }, _('Runtime log')), verboseMessage, verboseLabel
 				]),
-				E('div', { 'class': 'agh-log-actions' }, [
-					E('div', { 'class': 'agh-toolbar' }, [clearButton, downloadButton]),
-					logFileField
-				])
+				E('div', { 'class': 'agh-head agh-filters' }, [
+					E('div', { 'class': 'agh-toolbar' }, [reverseLabel, timeLabel]),
+					E('div', { 'class': 'agh-toolbar' }, [downloadButton, clearButton])
+				]), message, logArea,
+				E('details', {}, [E('summary', {}, _('Log storage')), logFileField])
 			]);
-			// Keep the form field inside its map, outside the theme's section layout.
 			settingsFields.hidden = true;
 			settingsCard.insertBefore(logControls, settingsFields);
-			settingsCard.insertBefore(logArea, logControls);
 			var page = E('div', {}, [
 				E('link', { 'rel': 'stylesheet', 'href': L.resource('view/adguardhome/compact.css') }),
-				sharedStatus.node,
 				settingsNode
 			]);
 

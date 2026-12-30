@@ -77,6 +77,10 @@ async function runLogTests(rpcSource, viewSource) {
 		{ render: function() { return { node: {} }; } },
 		function(tag, attrs, children) {
 			var node = Object.assign({ tag: tag, children: children, style: {}, events: {},
+				appendChild: function(n) { this.placeholder = n; },
+				replaceChildren: function(...rows) {
+					this.value = rows.map(row => row.children[2].textContent).join('\n');
+				},
 				addEventListener: function(name, fn) { this.events[name] = fn; } }, attrs);
 			nodes.push(node);
 			return node;
@@ -97,8 +101,8 @@ async function runLogTests(rpcSource, viewSource) {
 			};
 		} }, { resource: function(path) { return path; } }
 	);
-	await page.render(sparse);
-	var area = nodes.find(function(n) { return n.tag === 'textarea'; });
+	await page.render({ ...sparse, localtime: false });
+	var area = nodes.find(function(n) { return n.class === 'agh-lines'; });
 	check(area.value.includes('visible after clear') && !area.value.includes('\0'), 'sparse log is visible in page');
 	response = unicode;
 	await pollCallback();
@@ -112,6 +116,9 @@ async function runLogTests(rpcSource, viewSource) {
 	response = { enabled: true, content: '', offset: 0, identity: initial.identity, reset: true };
 	await pollCallback();
 	check(area.value === '', 'empty truncated log clears display');
+	response = { enabled: true, content: 'Wed Dec 30 20:45:57 2026 authpriv.info dispatcher: luci: accepted login on /admin/services/AdGuardHome/base\nWed Dec 30 20:45:58 2026 daemon.err AdGuardHome[12]: <img src=x>', offset: 200, identity: initial.identity, reset: true };
+	await pollCallback();
+	check(area.value === 'AdGuardHome[12]: <img src=x>', 'preserve syslog body as text and skip unrelated login URLs');
 	var resolveOld;
 	pending = new Promise(function(resolve) { resolveOld = resolve; });
 	var oldPoll = pollCallback();

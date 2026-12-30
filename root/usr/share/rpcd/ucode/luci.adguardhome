@@ -290,7 +290,7 @@ function getManualConfig() {
 	if (!revision || revision != configRevision(path) || (current == null && stat(path)))
 		return { content: '', template: template, source: 'error' };
 	return {
-		content: current ?? template, template: template, revision: revision,
+		path: path, content: current ?? template, template: template, revision: revision,
 		source: current != null ? 'current' : (template ? 'template' : 'missing')
 	};
 }

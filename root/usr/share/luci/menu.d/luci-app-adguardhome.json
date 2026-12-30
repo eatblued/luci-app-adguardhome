@@ -21,7 +21,7 @@
                 }
         },
         "admin/services/AdGuardHome/manual": {
-                "title": "Manual Config",
+                "title": "Configuration Editor",
                 "order": 2,
                 "action": {
                         "type": "view",

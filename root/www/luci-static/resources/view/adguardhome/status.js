@@ -2,11 +2,6 @@
 'require baseclass';
 'require poll';
 'require rpc';
-'require ui';
-
-var pluginVersion = 'dev';
-var releaseRepo = 'w9315273/luci-app-adguardhome';
-var repositoryURL = 'https://github.com/' + releaseRepo;
 
 var callCoreInfo = rpc.declare({
 	object: 'luci.adguardhome',
@@ -31,128 +26,6 @@ var callRedirectStatus = rpc.declare({
 	reject: true
 });
 
-function versionParts(tag) {
-	var parts = typeof tag === 'string' && /^v(\d+)\.(\d+)\.(\d+)-(\d+)$/.exec(tag);
-	return parts ? parts.slice(1).map(Number) : null;
-}
-
-function isNewer(tag, installed) {
-	var latest = versionParts(tag), current = versionParts(installed);
-	if (!latest || !current)
-		return false;
-	for (var i = 0; i < current.length; i++)
-		if (latest[i] !== current[i])
-			return latest[i] > current[i];
-	return false;
-}
-
-function releaseSummary(body) {
-	var summaries = Array.from(body.matchAll(/^> \[!IMPORTANT\]\s*\n((?:>[^\n]*(?:\n|$))+)/gm),
-		function(match) { return match[1].replace(/^> ?/gm, '').replace(/\x60/g, '').trim(); });
-	var chinese = /^zh(?:[-_]|$)/i.test(document.documentElement.lang || L.env.lang || '');
-	return summaries.find(function(text) { return /[\u4e00-\u9fff]/.test(text) === chinese; }) || '';
-}
-
-var releaseCacheKey = 'adguardhome.latestRelease.' + releaseRepo;
-var seenReleaseKey = 'adguardhome.seenRelease.' + releaseRepo;
-var releaseCache = null;
-var releaseBadge = null;
-
-function cacheRelease(release, ttl) {
-	releaseCache = { release: release, until: Date.now() + ttl };
-	try { localStorage.setItem(releaseCacheKey, JSON.stringify(releaseCache)); } catch (e) {}
-	return releaseCache;
-}
-
-async function checkPluginRelease() {
-	var now = Date.now();
-	try {
-		var stored = JSON.parse(localStorage.getItem(releaseCacheKey));
-		if (stored && stored.until > now && stored.until <= now + 3600000)
-			return stored;
-	} catch (e) {}
-	// 浏览器禁用存储时, 同一页面仍按相同的间隔检查.
-	if (releaseCache && releaseCache.until > now && releaseCache.until <= now + 3600000)
-		return releaseCache;
-
-	// 先让其他选项卡看到冷却时间, 即使切页中断请求也不会立即重发.
-	var cooldown = cacheRelease(null, 300000);
-	var controller = new AbortController();
-	var timeout = setTimeout(function() { controller.abort(); }, 10000);
-	try {
-		var response = await fetch('https://api.github.com/repos/' + releaseRepo + '/releases/latest', {
-			credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal
-		});
-		if (response.ok) {
-			var data = await response.json();
-			if (!data.draft && !data.prerelease && versionParts(data.tag_name))
-				return cacheRelease({ tag: data.tag_name, body: String(data.body || '').slice(0, 24000) }, 3600000);
-		}
-	} catch (e) {} finally {
-		clearTimeout(timeout);
-	}
-	return cooldown;
-}
-
-function showReleaseNotes(release) {
-	ui.showModal(_('LuCI plugin update available'), [
-		E('div', { 'class': 'agh-release-versions' }, [
-			E('span', {}, pluginVersion), E('span', { 'aria-hidden': 'true' }, '→'), E('strong', {}, release.tag)
-		]),
-		E('p', { 'class': 'agh-release-summary' }, [releaseSummary(release.body || '')]),
-		E('div', { 'class': 'right agh-release-actions' }, [
-			E('a', { 'href': repositoryURL + '/releases/tag/' + release.tag,
-				'target': '_blank', 'rel': 'noopener noreferrer' }, _('View release notes')),
-			E('button', { 'type': 'button', 'class': 'btn', 'click': function() { ui.hideModal(); } }, _('Cancel'))
-		])
-	], 'agh-release-dialog');
-}
-
-function getReleaseBadge(badgeStyle) {
-	if (releaseBadge)
-		return releaseBadge;
-	var release, seenTag, timer, checking = false;
-	try { seenTag = localStorage.getItem(seenReleaseKey); } catch (e) {}
-	var button = E('button', { 'type': 'button', 'class': 'agh-release-badge', 'style': badgeStyle,
-		'aria-haspopup': 'dialog', 'click': function() {
-			if (!release)
-				return;
-			seenTag = release.tag;
-			button.classList.remove('agh-unread');
-			try { localStorage.setItem(seenReleaseKey, seenTag); } catch (e) {}
-			showReleaseNotes(release);
-		} }, _('New version'));
-	button.style.display = 'none';
-	releaseBadge = button;
-
-	async function refresh() {
-		if (checking)
-			return;
-		checking = true;
-		try {
-			var entry = await checkPluginRelease();
-			release = entry.release && isNewer(entry.release.tag, pluginVersion) ? entry.release : null;
-			button.style.display = release ? 'inline-flex' : 'none';
-			button.classList.toggle('agh-unread', !!release && seenTag !== release.tag);
-			clearTimeout(timer);
-			timer = setTimeout(refresh, Math.max(1, entry.until - Date.now()));
-		} finally {
-			checking = false;
-		}
-	}
-
-	window.addEventListener('storage', function(event) {
-		if (event.key === releaseCacheKey)
-			refresh();
-		else if (event.key === seenReleaseKey) {
-			seenTag = event.newValue;
-			button.classList.toggle('agh-unread', !!release && seenTag !== release.tag);
-		}
-	});
-	refresh();
-	return button;
-}
-
 function modeLabel(mode) {
 	return {
 		none: _('Do not handle DNS'),
@@ -174,26 +47,16 @@ function coreIsRunning(services, binpath) {
 }
 
 return baseclass.extend({
-	pluginVersion: pluginVersion,
-	repositoryURL: repositoryURL,
 	render: function(onCoreInfo) {
-		var badgeStyle = 'display:inline-flex;align-items:center;padding:0.4em 0.8em;' +
-			'border:1px solid;border-radius:999px;font-weight:600;line-height:1.4;';
-		var coreLabel = _('Core', 'AdGuard Home status');
-		var coreBadge = E('span', { 'style': badgeStyle }, _('Collecting data...'));
-		var serviceBadge = E('span', { 'style': badgeStyle }, _('Collecting data...'));
-		var redirectBadge = E('span', { 'style': badgeStyle }, _('Collecting data...'));
-		var badges = E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:0.6em;padding:0.6em;' },
-			[coreBadge, serviceBadge, redirectBadge]);
-		var node = E('div', { 'class': 'cbi-section' }, [badges]);
-		if (versionParts(pluginVersion))
-			badges.appendChild(getReleaseBadge(badgeStyle));
+		var coreBadge = E('span', { 'class': 'agh-version' });
+		var serviceBadge = E('span', { 'class': 'agh-state', 'role': 'status' });
+		var redirectBadge = E('div', { 'class': 'agh-feedback', 'role': 'status' });
 
 		function setBadge(badge, label, state) {
 			badge.textContent = label;
-			badge.style.backgroundColor = state === 'pending' ? '#fef3c7' : state === true ? '#dcfce7' : state === false ? '#fee2e2' : '#e5e7eb';
-			badge.style.color = state === 'pending' ? '#92400e' : state === true ? '#14532d' : state === false ? '#7f1d1d' : '#374151';
-			badge.style.borderColor = state === 'pending' ? '#fcd34d' : state === true ? '#86efac' : state === false ? '#fca5a5' : '#d1d5db';
+			badge.className = badge.className.split(' ')[0] +
+				(state === true ? ' ok' : state === false ? ' error' : ' pending');
+			badge.hidden = false;
 		}
 
 		function refreshCore() {
@@ -201,17 +64,17 @@ return baseclass.extend({
 				if (onCoreInfo)
 					onCoreInfo(info);
 				if (!info.core_exists)
-					setBadge(coreBadge, coreLabel + ': ' + _('no core'), false);
+					setBadge(coreBadge, _('no core'), false);
 				else if (!info.version)
-					setBadge(coreBadge, coreLabel + ': ' + _('core error'), false);
+					setBadge(coreBadge, _('core error'), false);
 				else if (!info.config_exists)
-					setBadge(coreBadge, coreLabel + ': ' + info.version + ' (' + _('no config') + ')', false);
+					setBadge(coreBadge, info.version + ' (' + _('no config') + ')', false);
 				else
-					setBadge(coreBadge, coreLabel + ': ' + info.version, true);
+					setBadge(coreBadge, info.version, true);
 			}).catch(function() {
 				if (onCoreInfo)
 					onCoreInfo({});
-				setBadge(coreBadge, coreLabel + ': ' + _('Status unavailable'), null);
+				setBadge(coreBadge, _('Status unavailable'), null);
 			});
 		}
 
@@ -304,6 +167,7 @@ return baseclass.extend({
 					label += ' (' + _('Not redirect') + ')';
 				setBadge(redirectBadge, label,
 					!info.enabled || info.mode === 'none' ? null : active);
+				redirectBadge.hidden = !info.enabled || info.mode === 'none' || active;
 			}).catch(function() {
 				if (currentGeneration !== generation)
 					return;
@@ -332,7 +196,7 @@ return baseclass.extend({
 				return refreshStatus();
 		}, 1);
 
-		return { node: node, refresh: function() {
+		return { version: coreBadge, service: serviceBadge, feedback: redirectBadge, refresh: function() {
 			return Promise.all([refreshCore(), refreshStatus()]);
 		}, beginSwitch: beginSwitch, cancelSwitch: cancelSwitch };
 	}

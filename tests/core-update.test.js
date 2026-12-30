@@ -7,8 +7,8 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 async function renderUpdateView(rpc, translate = text => text, options = {}) {
 	const source = fs.readFileSync(path.resolve(__dirname,
 		'../root/www/luci-static/resources/view/adguardhome/base.js'), 'utf8');
-	const card = { classList: { add() {} }, querySelector() {}, appendChild() {} };
-	const root = { querySelector: selector => selector === '.cbi-section' ? card : null, insertBefore() {} };
+	const card = { insertBefore() {}, classList: { add() {} }, querySelector() {}, appendChild() {} };
+	const root = { appendChild() {}, querySelector: selector => selector === '.cbi-section' ? card : null, insertBefore() {} };
 	const form = { Map: class {
 		readonly = !!options.readonly;
 		section() { return { option: () => ({ value() {}, depends() {} }) }; }
@@ -16,7 +16,7 @@ async function renderUpdateView(rpc, translate = text => text, options = {}) {
 	} };
 	const nodes = [];
 	function element(tag, attrs, children) {
-		const node = { tag, ...attrs, textContent: children, style: {},
+		const node = { appendChild() {}, tag, ...attrs, textContent: children, style: {},
 			addEventListener(event, fn) { this[event] = fn; },
 			setAttribute(key, value) { this[key] = value; }
 		};
