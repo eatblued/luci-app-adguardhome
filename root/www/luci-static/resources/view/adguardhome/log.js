@@ -133,8 +133,7 @@ return view.extend({
 				E('div', { 'class': 'agh-head agh-filters' }, [E('div', { 'class': 'agh-seg' }, buttons), search]),
 				note, list,
 				E('div', { 'class': 'agh-storage' }, [
-					_('Storage location'), E('code', {}, '/tmp/AdGuardHome.log'),
-					E('span', {}, _('2 MiB each · 2 backups · cleared on reboot'))
+					_('Storage location'), E('code', {}, '/tmp/AdGuardHome.log')
 				])
 			])
 		]);

@@ -172,10 +172,8 @@
 .agh-line.debug b { color:var(--agh-accent) }
 .agh-storage { flex-wrap:wrap; gap:8px; border-top:1px solid var(--agh-line); padding:14px 0 }
 .agh-storage code { padding:0; background:none; color:inherit; overflow-wrap:anywhere; font-size:13px }
-.agh-storage span { margin-left:auto }
 @container (max-width:620px) {
 	.agh-seg, #view .agh-filters input[type=search] { width:100% }
 	#view .agh-seg button { flex:1; padding:0 5px }
 	.agh-log-controls .agh-toolbar { gap:8px }
-	.agh-storage span { margin:0 }
 }
