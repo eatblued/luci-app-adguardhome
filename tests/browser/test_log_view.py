@@ -27,6 +27,10 @@ with sync_playwright() as runtime:
     expect(page.locator('img,select,a,textarea')).to_have_count(0)
     expect(lines.first.locator('time')).to_have_text('20:01:02')
     expect(lines.first.locator('b')).to_have_text('Fatal')
+    page.add_style_tag(content='.agh-line time {font-size:19px!important}')
+    for width in [390, 1024]:
+        page.set_viewport_size({'width':width,'height':700})
+        assert lines.first.locator('time').evaluate('t => {const r=document.createRange();r.selectNodeContents(t);return r.getClientRects().length===1 && t.scrollWidth<=t.clientWidth+1}')
     for i,n in enumerate([4,1,1,2]):
         page.locator('.agh-seg button').nth(i).click()
         expect(lines).to_have_count(n)

@@ -669,3 +669,6 @@ msgstr "存储位置"
 
 msgid "2 MiB each · 2 backups · cleared on reboot"
 msgstr "每份 2 MiB · 保留 2 份历史 · 重启清空"
+
+msgid "Answer"
+msgstr "解析"

@@ -91,8 +91,8 @@
 #view .agh-log-controls label input[type=checkbox]::before { content:''; display:block; width:18px; height:18px; border-radius:50%; background:white; position:static }
 #view .agh-log-controls label input[type=checkbox]:checked::before { transform:translateX(18px) }
 .agh-lines { max-height:58vh; overflow:auto; margin:0 0 14px; scrollbar-width:thin }
-.agh-line { display:grid; grid-template-columns:44px 70px minmax(0,1fr); gap:2px 9px; padding:5px 0; border-top:1px solid #8882; align-items:start; font:13px/19px ui-monospace,monospace; overflow-wrap:anywhere }
-.agh-line time { color:var(--agh-muted) }
+.agh-line { display:grid; grid-template-columns:44px max-content minmax(0,1fr); gap:2px 9px; padding:5px 0; border-top:1px solid #8882; align-items:start; font:13px/19px ui-monospace,monospace; overflow-wrap:anywhere }
+.agh-line time { color:var(--agh-muted); min-width:8ch; white-space:nowrap; overflow-wrap:normal; font-variant-numeric:tabular-nums }
 .agh-line span { white-space:pre-wrap }
 .agh-line b:not(:empty) { font:500 12px/19px system-ui; text-align:center; border-radius:5px; background:color-mix(in srgb,currentColor 10%,transparent) }
 @container (max-width: 620px) {
@@ -168,6 +168,7 @@
 }
 .agh-stamp, .agh-storage { color:var(--agh-muted); font-size:13px }
 .agh-stamp { padding-bottom:8px }
+.agh-line.answer b { color:var(--agh-ok) }
 .agh-line.debug b { color:var(--agh-accent) }
 .agh-storage { flex-wrap:wrap; gap:8px; border-top:1px solid var(--agh-line); padding:14px 0 }
 .agh-storage code { padding:0; background:none; color:inherit; overflow-wrap:anywhere; font-size:13px }

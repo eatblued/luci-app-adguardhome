@@ -30,7 +30,7 @@ function summarize(entries) {
 			var body = match[1].replace(/\.$/, '') + ' → ' + match[3].replace(/\.$/, '');
 			if (seen.has(body)) continue;
 			seen.add(body);
-			summary.push(Object.assign({}, e, {body: body, search: body.toLowerCase() + ' ' + e.label}));
+			summary.push(Object.assign({}, e, {body: body, level: 'answer', label: _('Answer'), search: (body + ' ' + _('Answer') + ' ' + e.time).toLowerCase()}));
 		} else if (e.body.trim()) {
 			// Do not drop repeated warnings or errors.
 			summary.push(e);
