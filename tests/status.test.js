@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
 const test = require('node:test');
+global.document = { hidden: false };
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'root/www/luci-static/resources/view/adguardhome/status.js'), 'utf8');
 let now = 10000;
@@ -52,7 +53,7 @@ test('模式切换, 超时恢复与过期 RPC 响应处理', { timeout: 5000 }, 
  const before = requests;
  now += 1000; await h.polls[0].fn();
  assert.equal(requests, before, 'normal status does not query each second');
- now += 2000; await h.polls[0].fn();
+ now += 4000; await h.polls[0].fn();
  assert.equal(requests, before + 1);
  h.page.beginSwitch({ mode: 'exchange', enabled: true });
  assert.equal(h.redirect(), 'Switching');

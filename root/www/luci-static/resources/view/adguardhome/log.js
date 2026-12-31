@@ -22,15 +22,23 @@ function parseLine(line) {
 
 // Only use complete resource records. Never join fragments across concurrent requests.
 function summarize(entries) {
-	var seen = new Set(), summary = [];
+	var groups = new Map(), summary = [];
 	for (var e of entries) {
 		if (e.level === 'debug') {
 			var match = e.body.match(/^dnsproxy: out line_num=\d+ line="([^;"\\\s]+)\\t\d+\\tIN\\t(A|AAAA|CNAME)\\t([^"\\\s]+)"$/);
 			if (!match) continue;
-			var body = match[1].replace(/\.$/, '') + ' → ' + match[3].replace(/\.$/, '');
-			if (seen.has(body)) continue;
-			seen.add(body);
-			summary.push(Object.assign({}, e, {body: body, level: 'answer', label: _('Answer'), search: (body + ' ' + _('Answer') + ' ' + e.time).toLowerCase()}));
+			var host = match[1].replace(/\.$/, ''), value = match[3].replace(/\.$/, '');
+			var key = host + '|' + e.date + '|' + e.time.slice(0, -1);
+			var group = groups.get(key);
+			if (!group) {
+				group = { ips: new Set(), count: 0, row: Object.assign({}, e, {level: 'answer', label: _('Answer')}) };
+				groups.set(key, group);
+				summary.push(group.row);
+			}
+			group.ips.add(value);
+			group.count++;
+			group.row.body = host + ' → ' + Array.from(group.ips).join('、') + (group.count > 1 ? '  × ' + group.count : '');
+			group.row.search = (group.row.body + ' ' + group.row.label + ' ' + group.row.time).toLowerCase();
 		} else if (e.body.trim()) {
 			// Do not drop repeated warnings or errors.
 			summary.push(e);
@@ -83,21 +91,21 @@ return view.extend({
 			if (!shown.length && !failed)
 				rows.appendChild(E('span', {}, pool.length ? _('No matching entries') : _('No log entries')));
 			list.replaceChildren(rows);
-			list.scrollTop = pos;
+			list.scrollTop = pos; paused();
 		}
 		async function update() {
 			if (busy) return;
 			refresh.disabled = busy = true;
 			try {
 				var result = await readLog(offset, identity);
-				var chunk = atob(result.content_b64);
+				var chunk = atob(result.previous_b64 || '') + atob(result.content_b64);
 				var replace = result.reset || result.identity !== identity;
 				var keep = replace ? 0 : Math.min(bytes.length, 262144 - chunk.length);
 				var next = new Uint8Array(keep + chunk.length);
 				if (keep) next.set(bytes.subarray(bytes.length - keep));
 				for (var i = 0; i < chunk.length; i++) next[keep + i] = chunk.charCodeAt(i);
 				var lines = new TextDecoder().decode(next).replace(/\0/g, '').split(/\r?\n/);
-				if (result.offset > next.length) lines.shift();
+				if (result.offset > next.length || (!replace && keep < bytes.length)) lines.shift();
 				if (replace || chunk.length) {
 					entries = lines.filter(Boolean).reverse().map(parseLine);
 					summary = summarize(entries);
@@ -114,6 +122,15 @@ return view.extend({
 			}
 			draw(false);
 		}
+		var topLink = E('button', {type:'button',class:'log-back',hidden:true}, _('Paused · Back to top'));
+		topLink.onclick=function(){ list.scrollTop=0; paused(); };
+		function paused(){
+			topLink.hidden = list.scrollTop <= 0;
+			topLink.textContent = auto.checked ? _('Paused · Back to top') : '回顶部';
+			if(!topLink.hidden && !topLink.parentNode) note.appendChild(topLink);
+		}
+		list.addEventListener('scroll',paused,{passive:true});
+		auto.addEventListener('change',paused);
 		search.oninput = function() { draw(true); };
 		refresh.onclick = update;
 		auto.onchange = function() { if (auto.checked) update(); };

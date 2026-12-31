@@ -7,16 +7,20 @@
 			},
 			"ubus": {
 				"service": [ "list" ],
-				"luci.adguardhome": [ "getCoreInfo", "getRedirectStatus", "getCoreUpdate", "getBackupHistory", "getInterfaces", "getRuntimeLog", "getManualConfig" ]
+				"luci.adguardhome": [ "getDnsPath", "getCoreInfo", "getRedirectStatus", "getCoreUpdate", "getBackupHistory", "getInterfaces", "getRuntimeLog", "getManualConfig" ]
 			},
 			"uci": [ "AdGuardHome" ]
 		},
 		"write": {
-			"cgi-io": [ "upload" ],
+			"cgi-io": [ "upload", "exec" ],
 			"file": {
+				"/etc/init.d/AdGuardHome start": [ "exec" ],
+				"/etc/init.d/AdGuardHome stop": [ "exec" ],
+				"/etc/init.d/AdGuardHome restart": [ "exec" ],
 				"/var/run/AdGuardHome-uploads/[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]/payload": [ "write" ]
 			},
 			"ubus": {
+				"file": [ "exec" ],
 				"luci.adguardhome": [ "startCoreUpdate", "prepareCoreUpload", "startCoreUpload", "cancelCoreUpload", "coreBackupAction", "changeWebPassword", "setManualConfig" ]
 			},
 			"uci": [ "AdGuardHome" ]

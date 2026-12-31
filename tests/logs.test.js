@@ -12,7 +12,7 @@ async function runLogTests(rpcSource, viewSource) {
 	var readOffset = -1;
 	var closed = false;
 	var rpcCode = rpcSource.replace(/^#!.*\n/, '').replace(/^import .*;\n/gm, '');
-	var api = new Function('lstat', 'open', 'cursor', 'int', 'length', 'die', 'b64enc', 'timer', rpcCode)(
+	var api = new Function('lstat', 'open', 'cursor', 'int', 'length', 'die', 'b64enc', 'timer', 'lsdir', 'filter','sort', rpcCode)(
 		function() { return { type: 'file', uid: 0, dev: { major: 0, minor: 1 }, inode: inode, size: data.length }; },
 		function() {
 			return {
@@ -22,7 +22,7 @@ async function runLogTests(rpcSource, viewSource) {
 			};
 		},
 		function() { return { get: function() { return '/tmp/test.log'; }, unload: function() {} }; },
-		Math.trunc, function(s) { return s.length; }, function(s) { throw new Error(s); }, btoa, () => {}
+		Math.trunc, function(s) { return s.length; }, function(s) { throw new Error(s); }, btoa, () => {}, () => [], (a,f)=>a.filter(f), a=>a.sort()
 	)['luci.adguardhome'];
 	var backendRead = api.getRuntimeLog.call;
 	function read(request) {
@@ -95,7 +95,7 @@ test('摘要按完整 DNS 回答去重，调试原文与重复告警保留', () 
 		'[warn] retry', '[warn] retry', '[error] failed', '[info] ready'
 	].map((s,i) => api.parseLine('2026/12/30 21:00:0'+i+'.123456 12#34 '+s));
 	assert.deepEqual(api.summarize(lines).map(e => e.body), [
-		'example.test → 192.0.2.1', 'example.test → 2001:db8::1', 'alias.test → example.test',
+		'example.test → 192.0.2.1、2001:db8::1  × 3', 'alias.test → example.test',
 		'retry', 'retry', 'failed', 'ready'
 	]);
 	assert.equal(lines.length, 10);

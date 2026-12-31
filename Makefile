@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-adguardhome-tk
 PKG_VERSION:=2.9.0
-PKG_RELEASE:=8
+PKG_RELEASE:=9
 
 PKG_MAINTAINER:=w9315273
 PKG_BUILD_DEPENDS:=luci-base/host
@@ -58,6 +58,9 @@ endef
 
 define Package/luci-app-adguardhome-tk/install
 	cp -pR ./root/* $(1)/
+	find $(1) -type d -exec chmod 0755 {} +
+	find $(1) -type f -perm /111 -exec chmod 0755 {} +
+	find $(1) -type f ! -perm /111 -exec chmod 0644 {} +
 endef
 
 define Package/luci-i18n-adguardhome-tk-zh-cn/install

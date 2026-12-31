@@ -16,7 +16,7 @@ async function renderUpdateView(rpc, translate = text => text, options = {}) {
 	} };
 	const nodes = [];
 	function element(tag, attrs, children) {
-		const node = { appendChild() {}, tag, ...attrs, textContent: children, style: {},
+		const node = { replaceChildren(){}, prepend(){}, cloneNode(){return {...this}}, appendChild() {}, tag, ...attrs, textContent: children, style: {},
 			addEventListener(event, fn) { this[event] = fn; },
 			setAttribute(key, value) { this[key] = value; }
 		};
@@ -29,17 +29,18 @@ async function renderUpdateView(rpc, translate = text => text, options = {}) {
 		nodes.push(node);
 		return node;
 	}
+	card.parentNode=root;
 	let poll, modal, notification, showCore;
 	const ui = {
 		showModal: (title, content) => { modal = { title, content }; },
 		hideModal: () => { modal = null; },
 		addNotification: (_title, content) => { notification = content.textContent; }
 	};
-	const page = new Function('view', 'form', 'poll', 'rpc', 'status', 'L', 'E', '_', 'ui', 'request', source)(
-		{ extend: obj => obj }, form, { add: fn => { poll = fn; } }, rpc,
+	const page = new Function('view', 'form', 'poll', 'rpc', 'status', 'L', 'E', '_', 'ui', 'request', 'document', source)(
+		{ extend: obj => obj }, form, { add: fn => { poll = fn;  } }, {...rpc, declare: s => s.method==='getDnsPath' ? async()=>({}) : rpc.declare(s)},
 		{ render: cb => { showCore = cb; return { node: {}, refresh() {} }; } },
 		{ resource: name => name, hasViewPermission: () => true, env: { cgi_base: '/cgi-bin' } },
-		element, translate, ui, options.request);
+		element, translate, ui, options.request, {hidden:false, createElementNS:()=>({setAttribute(){},appendChild(){}})});
 	await page.render({});
 	return {
 		poll,
@@ -55,7 +56,7 @@ async function renderUpdateView(rpc, translate = text => text, options = {}) {
 		get cancel() { return nodes.findLast(node => node.textContent === translate('Cancel')); },
 		get modal() { return modal; },
 		get notification() { return notification; },
-		message: nodes.find(node => node.tag === 'span' && node.textContent === ''),
+		message: nodes.find(node => node.class === 'agh-update-status'),
 		log: nodes.find(node => node.tag === 'textarea'),
 		reverse: nodes.find(node => node.type === 'checkbox')
 	};
@@ -81,7 +82,7 @@ test('核心进度按真实字节计算, 无总量时只显示已下载大小, �
 		return reply;
 	} });
 	for (let i = 0; i < 6; i++) await page.poll();
-	assert.equal(calls, 2);
+	assert.equal(calls, 1, 'idle upgrade checks stop after entry');
 	Object.assign(reply, { state: 'running', phase: 'checking' });
 	await page.button.click();
 	assert.equal(page.message.textContent, 'Check...');
@@ -143,14 +144,17 @@ test('核心更新区分最新版本, 成功与启动失败, 忽略点击前的�
 		assert.equal(force.disabled, false);
 	}
 	assert.deepEqual(requests, [false, true, true, true]);
+	// Backup operations live on a separate page. Detect an ongoing job on entry,
+	// without continuing to poll once an operation has ended.
 	for (const state of ['backed_up', 'restored', 'deleted']) {
 		reply = { state: 'running' };
-		await poll();
+		const reopened = await renderUpdateView(rpc);
+		await nextTurn();
 		reply = { state, log: 'Operation log' };
-		await poll();
-		assert.equal(message.textContent, '');
-		assert.equal(force.disabled, false);
-		assert.equal(log.value, reply.log);
+		await reopened.poll();
+		assert.equal(reopened.message.textContent, '');
+		assert.equal(reopened.force.disabled, false);
+		assert.equal(reopened.log.value, reply.log);
 	}
 });
 

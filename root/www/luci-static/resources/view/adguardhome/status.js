@@ -47,7 +47,7 @@ function coreIsRunning(services, binpath) {
 }
 
 return baseclass.extend({
-	render: function(onCoreInfo) {
+	render: function(onCoreInfo, onState) {
 		var coreBadge = E('span', { 'class': 'agh-version' });
 		var serviceBadge = E('span', { 'class': 'agh-state', 'role': 'status' });
 		var redirectBadge = E('div', { 'class': 'agh-feedback', 'role': 'status' });
@@ -145,6 +145,7 @@ return baseclass.extend({
 					return;
 				var info = results[0];
 				var running = coreIsRunning(results[1], info.binpath);
+				if (onState) onState(info, running);
 				// Recover switching feedback after navigation or an apply from another page.
 				if (!pending && (info.busy || info.mode !== info.applied_mode || info.enabled !== info.applied_enabled))
 					beginSwitch(info);
@@ -181,7 +182,7 @@ return baseclass.extend({
 					setBadge(redirectBadge, _('Status unavailable'), null);
 				}
 			}).then(function() {
-				nextRefresh = requestedAt + (pending ? 1000 : 3000);
+				nextRefresh = requestedAt + (pending ? 1000 : 5000);
 				inFlight = null;
 			});
 			return inFlight;
@@ -192,7 +193,7 @@ return baseclass.extend({
 		refreshCore();
 		refreshStatus();
 		poll.add(function() {
-			if (Date.now() >= nextRefresh)
+			if (!document.hidden && Date.now() >= nextRefresh)
 				return refreshStatus();
 		}, 1);
 

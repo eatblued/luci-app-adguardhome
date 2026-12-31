@@ -383,6 +383,30 @@ function changeWebPassword(paths, args) {
 
 return {
 	'luci.adguardhome': {
+		getDnsPath: {
+			call: function() {
+				// A listener plus an explicit DNS redirect is evidence of external
+				// forwarding. Never write to OpenClash or infer WAN connectivity.
+				const result = { port: null, external: false };
+				const sockets = popen("netstat -lnup 2>/dev/null | awk '$1 == \"udp\" && $NF ~ /\\/AdGuardHome$/ { print $4 }'", 'r');
+				if (!sockets) return result;
+				const endpoints = sockets.read('all') || '';
+				sockets.close();
+				const rules = popen('nft -nn list chain inet dns_hijack prerouting 2>/dev/null', 'r');
+				const text = rules ? rules.read('all') : '';
+				if (rules) rules.close();
+				for (let addr in split(endpoints, '\n')) {
+					const port = match(addr, /:([0-9]+)$/)?.[1];
+					if (!port) continue;
+					if (!result.port) result.port = int(port);
+					for (let line in split(text || '', '\n')) {
+						if (match(line, /dport 53 .*redirect to :([0-9]+)/)?.[1] == port)
+							return { port: int(port), external: true };
+					}
+				}
+				return result;
+			}
+		},
 		getRedirectStatus: {
 			call: function() {
 				const conf = cursor();
@@ -392,6 +416,7 @@ return {
 				}
 				const result = {
 					mode: option('redirect', 'none'),
+					httpport: option('httpport', '3000'),
 					enabled: option('enabled', '0') == '1',
 					applied_mode: option('old_redirect', 'none'),
 					applied_enabled: option('old_enabled', '0') == '1',
@@ -447,7 +472,7 @@ return {
 		getCoreUpdate: {
 			call: function() {
 				const result = coreTaskStatus();
-				result.log = readfile('/tmp/AdGuardHome_update.log', 131072) || '';
+				if (result.state != 'idle') result.log = readfile('/tmp/AdGuardHome_update.log', 131072) || '';
 				return result;
 			}
 		},
@@ -545,8 +570,28 @@ return {
 					content = chunk;
 				}
 
+				// Fill the unused part of the bounded window from the newest rotated file.
+				let previous = '';
+				if (reset && offset == 0 && length(content) < limit) {
+					const names = sort(filter(lsdir('/tmp') || [], (name) => match(name, /^AdGuardHome-[0-9T.:-]+\.log$/)));
+					if (length(names)) {
+						const path = '/tmp/' + names[length(names)-1];
+						const old = lstat(path);
+						if (old && old.type == 'file' && old.uid == 0 && old.size > 0) {
+							const f = open(path, 'r');
+							const room = limit - length(content);
+							if (f) {
+								if (f.seek(old.size > room ? old.size-room : 0))
+									previous = f.read(room) || '';
+								f.close();
+								if (old.size > room) previous = replace(previous, /^[^\n]*\n?/, '');
+							}
+						}
+					}
+				}
 				return {
 					content_b64: b64enc(content),
+					previous_b64: previous ? b64enc(previous) : '',
 					offset: offset + length(content),
 					identity: identity,
 					reset: reset

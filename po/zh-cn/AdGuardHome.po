@@ -670,3 +670,66 @@ msgstr "解析"
 
 msgid "Configuration changed. Please try again."
 msgstr "配置已变更，请重试。"
+
+msgid "Confirm password"
+msgstr "确认密码"
+
+msgid "Show password"
+msgstr "显示密码"
+
+msgid "Hide password"
+msgstr "隐藏密码"
+
+msgid "Passwords do not match"
+msgstr "两次输入不一致"
+
+msgid "Enable and start at boot"
+msgstr "启用并开机自启"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "External forwarding"
+msgstr "外部转发"
+
+msgid "No redirect detected"
+msgstr "未检测到转发"
+
+msgid "Firewall redirect"
+msgstr "防火墙转发"
+
+msgid "Direct"
+msgstr "直接接管"
+
+msgid "Upstream"
+msgstr "上游转发"
+
+msgid "This may interrupt DNS resolution. Continue?"
+msgstr "此操作可能中断 DNS 解析，是否继续？"
+
+msgid "Core version"
+msgstr "核心版本"
+
+msgid "DNS access"
+msgstr "DNS 接入"
+
+msgid "DNS port"
+msgstr "DNS 端口"
+
+msgid "Management port"
+msgstr "管理端口"
+
+msgid "Basic settings"
+msgstr "基础设置"
+
+msgid "Core and file paths"
+msgstr "核心与文件路径"
+
+msgid "Paused · Back to top"
+msgstr "已暂停刷新 · 回顶部"

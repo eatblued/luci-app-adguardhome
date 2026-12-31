@@ -1,12 +1,14 @@
 'use strict';
 'require view';
 'require form';
+'require fs';
 'require poll';
 'require request';
 'require rpc';
 'require ui';
 'require view/adguardhome/status as status';
 
+var readDnsPath = rpc.declare({ object: 'luci.adguardhome', method: 'getDnsPath', expect: {'':{}}, reject: true });
 var callManualConfig = rpc.declare({
 	object: 'luci.adguardhome',
 	method: 'getManualConfig',
@@ -54,27 +56,38 @@ function renderPasswordPanel() {
 		type: 'password', id: 'agh-web-password', autocomplete: 'new-password',
 		placeholder: _('New password'), 'aria-label': _('New password'), spellcheck: 'false'
 	});
+	var again = input.cloneNode(false);
+	again.id = 'agh-confirm-password';
+	again.placeholder = _('Confirm password');
+	again.setAttribute('aria-label', again.placeholder);
+	var show = E('button', {type:'button',class:'btn'}, _('Show password'));
+	show.onclick = function() {
+		var reveal = input.type === 'password';
+		input.type = again.type = reveal ? 'text' : 'password';
+		show.textContent = reveal ? _('Hide password') : _('Show password');
+	};
 	var submit = E('button', { type: 'button', 'class': 'btn cbi-button cbi-button-apply' }, _('Change password'));
 	var notice = E('span', { role: 'status', 'aria-live': 'polite' });
 	var panel = E('details', { 'class': 'agh-password' }, [
 		E('summary', {}, _('Change browser management password')),
-		E('div', { 'class': 'agh-password-row' }, [input, submit]),
+		E('div', { 'class': 'agh-password-row' }, [input, show, again, submit]),
 		notice
 	]);
 	var busy = false;
 	function sync() {
-		input.disabled = busy || !L.hasViewPermission();
+		again.disabled = input.disabled = busy || !L.hasViewPermission();
 		submit.disabled = input.disabled || !input.value;
 	}
 	panel.ontoggle = function() {
 		if (!panel.open) {
-			input.value = '';
+			input.value = again.value = '';
+			if (input.type !== 'password') show.click();
 			notice.textContent = '';
 			sync();
 		}
 	};
-	input.oninput = function() { notice.textContent = ''; sync(); };
-	input.onkeydown = function(event) {
+	again.oninput = input.oninput = function() { notice.textContent = ''; sync(); };
+	again.onkeydown = input.onkeydown = function(event) {
 		if (event.key === 'Enter' && !event.isComposing) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -83,6 +96,12 @@ function renderPasswordPanel() {
 	};
 	submit.onclick = async function() {
 		if (busy || !input.value || !L.hasViewPermission()) return;
+		if (again.value !== input.value) {
+			notice.className = 'error';
+			notice.textContent = _('Passwords do not match');
+			again.focus();
+			return;
+		}
 		busy = true;
 		sync();
 		notice.className = '';
@@ -97,7 +116,8 @@ function renderPasswordPanel() {
 			var bcrypt = await loadBcrypt();
 			if (!panel.open || !input.value) return;
 			var hash = bcrypt.hashSync(input.value);
-			input.value = '';
+			input.value = again.value = '';
+			if (input.type !== 'password') show.click();
 			var result = await callChangeWebPassword(hash, config.revision);
 			notice.className = result.changed ? 'ok' : 'error';
 			if (result.changed) notice.textContent = _('Password changed');
@@ -109,7 +129,8 @@ function renderPasswordPanel() {
 			notice.className = 'error';
 			notice.textContent = _('Password change failed');
 		} finally {
-			input.value = '';
+			input.value = again.value = '';
+			if (input.type !== 'password') show.click();
 			busy = false;
 			sync();
 		}
@@ -197,6 +218,7 @@ return view.extend({
 			mode: this.redirectOption.formvalue('AdGuardHome') || 'none',
 			enabled: this.enabledOption.formvalue('AdGuardHome') === '1'
 		};
+		if (this.externalDns && target.mode !== 'none' && target.enabled && !window.confirm('已检测到外部 DNS 转发，额外接管可能造成冲突。仍要继续吗？')) return Promise.resolve();
 		this.sharedStatus.beginSwitch(target);
 		return this.handleSave(ev).then(function() {
 			ui.changes.apply(mode == '0');
@@ -233,7 +255,7 @@ return view.extend({
 		o = s.option(
 			form.Flag,
 			'enabled',
-			_('Enable')
+			_('Enable and start at boot')
 		);
 		this.enabledOption = o;
 		o.default = '0';
@@ -305,12 +327,55 @@ return view.extend({
 
 		return m.render().then(function(node) {
 			var packageNote = E('div', { 'class': 'cbi-value-description agh-core-package' });
+			var dnsValue = E('span', {}, '—'), dnsPort = E('span',{},'—'), http = E('span',{},'—');
+			var external = false, currentMode = '', allowed = false, running = false, acting = false;
+			function lineIcon(path) {
+				var ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), shape=document.createElementNS(ns,'path');
+				for (var [k,v] of Object.entries({viewBox:'0 0 24 24', width:16, height:16, fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true})) svg.setAttribute(k,v);
+				shape.setAttribute('d',path); svg.appendChild(shape); return svg;
+			}
+			var power = E('button',{type:'button',class:'btn'}), restart = E('button',{type:'button',class:'btn'},_('Restart'));
+			function showDns() {
+				dnsValue.textContent = currentMode === 'none' ? (external ? _('External forwarding') : _('No redirect detected')) :
+					({'redirect':_('Firewall redirect'),'exchange':_('Direct'),'dnsmasq-upstream':_('Upstream')})[currentMode] || '—';
+			}
+			function refreshDns() {
+				if (document.hidden) return;
+				return readDnsPath().then(function(r) {
+					dnsPort.textContent = r.port || '—'; self.externalDns = external = !!r.external; showDns();
+				}).catch(function(){ dnsValue.textContent = dnsPort.textContent = '—'; });
+			}
+			function controls(){
+				power.replaceChildren(lineIcon(running?'M7 5h10q2 0 2 2v10q0 2-2 2H7q-2 0-2-2V7q0-2 2-2Z':'M6 4l13 8-13 8Z'),running ? _('Stop') : _('Start'));
+				power.disabled = acting || (!running && !allowed);
+				restart.disabled = acting || !running;
+				power.hidden = restart.hidden = !L.hasViewPermission();
+			}
+			async function act(action) {
+				if (acting || !L.hasViewPermission()) return;
+				if (action !== 'start' && !window.confirm(_('This may interrupt DNS resolution. Continue?'))) return;
+				acting = true; controls();
+				try {
+					var r = await fs.exec('/etc/init.d/AdGuardHome', [action]);
+					if (!r || r.code) throw new Error();
+					await Promise.all([sharedStatus.refresh(),refreshDns()]);
+				} catch (_) { ui.addNotification(null,E('p',{},'AdGuard Home 操作失败，请检查日志'),'error'); }
+				finally { acting = false; controls(); }
+			}
+			power.onclick = function(){ return act(running?'stop':'start'); };
+			restart.prepend(lineIcon('M3 10a9 9 0 1 1 2 8M3 4v7h7'));
+			restart.onclick = function(){ return act('restart'); };
+			controls();
 			var sharedStatus = status.render(function(info) {
 				var manager = info.package_manager;
 				packageNote.textContent = manager === 'apk' || manager === 'opkg'
 					? _('This core is managed by %s. Updating it here leaves the recorded package version unchanged.').replace('%s', manager)
 					: '';
+			}, function(info,live) {
+				currentMode = info.mode; allowed = info.enabled; running = live;
+				http.textContent = info.httpport || '—'; showDns(); controls();
 			});
+			refreshDns(); poll.add(refreshDns,30);
 			self.sharedStatus = sharedStatus;
 
 			var updateButton = E('button', {
@@ -344,7 +409,7 @@ return view.extend({
 			]);
 			var updatePanel = E('div', { 'class': 'agh-compact-card agh-core' }, [
 				E('div', { 'class': 'agh-head' }, [
-					E('div', { 'class': 'agh-title chip' }, [ _('Core management'), sharedStatus.version ]),
+					E('div', { 'class': 'agh-title chip' }, [ _('Core management') ]),
 					E('div', { 'class': 'agh-toolbar' }, [updateButton, uploadButton, forceButton])
 				]),
 				updateMessage, packageNote, logOptions, updateLog
@@ -430,7 +495,7 @@ return view.extend({
 				if (starting)
 					return;
 				var request = ++statusRequest;
-				return callCoreUpdate().then(function(result) {
+				return Promise.resolve(callCoreUpdate()).then(function(result) {
 					if (request === statusRequest)
 						showUpdateStatus(result);
 				}).catch(function() {
@@ -534,23 +599,25 @@ return view.extend({
 			});
 			updateButton.addEventListener('click', function() { return startUpdate(false); });
 			forceButton.addEventListener('click', function() { return startUpdate(true); });
-			// 空闲时保持原来的 3 秒间隔, 仅在任务进行中每秒读取下载进度.
-			var skipIdle = 0;
+			// Check once on entry and only poll while an upgrade is in flight.
+			refreshUpdate();
 			poll.add(function() {
-				if (!activeUpdate && skipIdle > 0) {
-					skipIdle--;
-					return;
-				}
-				skipIdle = activeUpdate ? 0 : 2;
-				return refreshUpdate();
+				if (!document.hidden && activeUpdate && !starting) return refreshUpdate();
 			}, 1);
 			var settingsCard = node.querySelector('.cbi-section');
 			var settingsFields = settingsCard.querySelector('.cbi-section-node') || settingsCard;
-			var header = E('div', { 'class': 'agh-head' }, [
-				E('div', { 'class': 'agh-title shield' }, [ 'AdGuard Home', sharedStatus.service ])
+			var header = E('div', {class:'agh-head'},[
+				E('div',{class:'agh-title shield'},[E('div',{},[E('div',{},'AdGuard Home'),sharedStatus.service])]),
+				E('div',{class:'agh-toolbar'},[power,restart])
 			]);
-			settingsCard.insertBefore(header, settingsCard.firstChild);
-			var paths = E('details', {}, [E('summary', {}, _('Path settings'))]);
+			var glyphs=['M12 3 3 8v9l9 5 9-5V8ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5','M4 6h15l-3-3m3 3-3 3M20 18H5l3-3m-3 3 3 3','M3 5h18v11h-6v3H9v-3H3ZM7 8v3m5-3v3m5-3v3','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20'];
+			function fact(name,value) {return E('div',{},[E('small',{},[lineIcon(glyphs.shift()),name]),E('strong',{},value)]);}
+			var overview = E('div',{class:'agh-compact-card agh-overview'},[header,
+				E('div',{class:'agh-facts'},[fact(_('Core version'),sharedStatus.version),fact(_('DNS access'),dnsValue),fact(_('DNS port'),dnsPort),fact(_('Management port'),http)])]);
+			settingsCard.parentNode.insertBefore(overview,settingsCard);
+			var enabled = settingsFields.querySelector('[data-name="enabled"]');
+			if (enabled) enabled.prepend(E('div',{class:'agh-title chip'},_('Basic settings')));
+			var paths = E('details', {}, [E('summary', {}, _('Core and file paths'))]);
 			['binpath', 'configpath', 'workdir'].forEach(function(name) {
 				var field = node.querySelector('[data-name="' + name + '"]');
 				if (field) paths.appendChild(field);
@@ -558,7 +625,7 @@ return view.extend({
 			settingsFields.appendChild(sharedStatus.feedback);
 			settingsFields.appendChild(renderPasswordPanel());
 			settingsFields.appendChild(paths);
-			node.appendChild(updatePanel);
+			paths.appendChild(updatePanel);
 
 			var portInput = node.querySelector('[data-name="httpport"] input');
 			if (portInput) {
@@ -576,7 +643,8 @@ return view.extend({
 					webLink.disabled = !valid;
 				}
 
-				header.appendChild(webLink);
+				var portField=portInput.closest('.cbi-value-field');
+				if(portField){portField.classList.add('agh-web-port');portField.appendChild(webLink);}
 				portInput.addEventListener('input', updateWebLink);
 				updateWebLink();
 			}
