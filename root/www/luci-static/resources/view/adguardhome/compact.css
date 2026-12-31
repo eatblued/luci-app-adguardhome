@@ -277,3 +277,42 @@
 	#view .agh-overview .agh-port { gap:4px }
 	#view .agh-overview .agh-port .agh-open { padding:0; font-size:12px; gap:3px }
 }
+
+#view .agh-base-card [data-name=forward_ifname].hidden { display:none }
+#view .agh-devices { display:flex; flex-wrap:wrap; gap:8px; color:var(--agh-muted) }
+#view .agh-devices label { position:relative; margin:0; padding:0; cursor:pointer }
+#view .agh-devices input[type=checkbox] { display:block; position:absolute; opacity:0; width:1px; height:1px; padding:0; margin:0 }
+#view .agh-devices span {
+	display:flex; align-items:center; gap:8px; padding:0 13px; min-height:36px; border:1px solid var(--agh-line);
+	border-radius:10px; font-weight:500; font-size:14px; line-height:1.3; background:var(--surface-inset,light-dark(#f6f6fa,#202024))
+}
+#view .agh-devices span::before { content:''; width:13px; height:13px; border:1px solid #8889; border-radius:5px }
+#view .agh-devices input:checked + span { color:var(--agh-accent); border-color:#9165e880; background:#8758ed19 }
+#view .agh-devices input:checked + span::before {
+	background:#7956d5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/13px no-repeat;
+	border-color:#7956d5
+}
+#view .agh-devices input:focus-visible + span { outline:2px solid var(--agh-accent); outline-offset:2px }
+#view .agh-devices input:disabled + span { opacity:.65; cursor:default }
+@container(max-width:639px) {
+	#view .agh-base-card [data-name=forward_ifname] .cbi-value-field { width:100% }
+}
+.modal.agh-backup-dialog {
+	box-sizing:border-box; width:min(428px,calc(100vw - 32px)); min-width:0; max-width:100%;
+	padding:22px 24px 20px; border-radius:18px
+}
+.modal.agh-backup-dialog > h4 { background:none; border:0; text-align:left; margin:0; padding:0; font-size:18px; line-height:24px; font-weight:620 }
+.agh-confirm p { margin:14px 0 18px; line-height:1.6; overflow-wrap:anywhere }
+.agh-confirm .agh-target { font-size:13px; color:var(--muted-text,light-dark(#656572,#b4b4c1)); margin-bottom:0 }
+.agh-confirm .agh-confirm-actions { display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #84849536; padding-top:16px; margin:0; float:none }
+.agh-confirm-actions button {
+	box-sizing:border-box; min-width:80px; min-height:38px; margin:0; padding:0 16px; cursor:pointer;
+	border:1px solid #84849545; border-radius:10px; color:inherit; background:none; font-size:14px; font-weight:500
+}
+.agh-confirm-actions .primary,.agh-confirm-actions .danger { color:white; border-color:transparent; background:#7756ce }
+.agh-confirm-actions .danger { background:#c53a51 }
+.agh-confirm-actions button:hover { filter:brightness(1.1) }
+@media(max-width:480px) {
+	.modal.agh-backup-dialog { padding:18px }
+	.agh-confirm-actions button { flex:1; min-height:42px }
+}

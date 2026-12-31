@@ -26,11 +26,14 @@ msgstr "通过防火墙转发 53 端口请求"
 msgid "Use port 53 instead of dnsmasq"
 msgstr "使用 53 端口替代 dnsmasq"
 
-msgid "Network devices excluded from forwarding"
-msgstr "不参与转发的网络设备"
+msgid "Forwarding devices"
+msgstr "转发设备"
 
-msgid "DNS requests arriving on these network devices are not forwarded to AdGuardHome"
-msgstr "从这些网络设备进入的 DNS 请求不转发到 AdGuardHome"
+msgid "No network devices available"
+msgstr "暂无可用网络设备"
+
+msgid "Confirm"
+msgstr "确认"
 
 msgid "Bin Path"
 msgstr "核心文件"
@@ -77,8 +80,8 @@ msgstr "无法上传或安装核心."
 msgid "Another core task is running. This operation did not start. Try again when it finishes."
 msgstr "另一个核心任务正在运行, 本次操作未执行. 请在任务结束后重试."
 
-msgid "Backup / Restore"
-msgstr "备份/恢复"
+msgid "Backup"
+msgstr "备份"
 
 msgid "Backup history"
 msgstr "备份记录"

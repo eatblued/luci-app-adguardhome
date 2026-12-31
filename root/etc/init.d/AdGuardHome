@@ -15,16 +15,20 @@ EXTRA_HELP="        do_redirect 0 or 1\
 		force_reload
 		isrunning"
 
-get_wan_return_line() {
-    local wan
-    wan="$(uci -q get AdGuardHome.AdGuardHome.wan_ifname 2>/dev/null)"
-
-    [ -z "$wan" ] && { echo ""; return 0; }
-
-    local wan_set
-    wan_set="\"$(printf '%s' "$wan" | sed 's/ /\", \"/g')\""
-    echo "iifname { $wan_set } return"
-}
+get_forward_devices() (
+    local devices dev names=""
+    devices="$(uci -q -d ' ' get AdGuardHome.AdGuardHome.forward_ifname)" || return 1
+    set -f
+    for dev in $devices; do
+        case "$dev" in
+            lo|[!a-zA-Z0-9_]*|*[!a-zA-Z0-9_.-]*) return 1 ;;
+        esac
+        [ "${#dev}" -le 15 ] || return 1
+        names="${names:+$names, }\"$dev\""
+    done
+    [ -n "$names" ] || return 1
+    printf '%s\n' "$names"
+)
 
 set_nft_redirect() {
     local port="$1"
@@ -33,12 +37,12 @@ set_nft_redirect() {
     esac
     [ ! -f "$NFT_RULES_TPL" ] && return 1
 
-    local return_line
-    return_line="$(get_wan_return_line)"
+    local devices
+    devices="$(get_forward_devices)" || return 1
 
-    awk -v port="$port" -v wan_line="$return_line" '{
+    awk -v port="$port" -v devices="$devices" '{
         gsub("__AGH_PORT__", port)
-        gsub("__AGH_WAN_RETURN_LINE__", wan_line)
+        gsub("__AGH_DEVICES__", devices)
         print
     }' "$NFT_RULES_TPL" > "$NFT_RULES_FILE" || return 1
 
@@ -431,7 +435,11 @@ _do_redirect() (
     fi
 
     if [ "$redirect" = "redirect" ]; then
-        set_nft_redirect "$AdGuardHome_PORT"
+        if ! set_nft_redirect "$AdGuardHome_PORT"; then
+            # Keep the resolver running even if a legacy configuration lacks an allowlist.
+            clear_nft_redirect
+            logger -t AdGuardHome "DNS forwarding inactive: check selected devices and nftables rules"
+        fi
     elif [ "$redirect" = "dnsmasq-upstream" ]; then
         if ! set_forward_dnsmasq "$AdGuardHome_PORT" "$old_redirect" "$old_enabled" "$old_port"; then
             echo -n "0" > /var/run/AdGredir

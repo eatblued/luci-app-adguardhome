@@ -1,6 +1,7 @@
 'use strict';
 'require view';
 'require form';
+'require dom';
 'require view/adguardhome/editor as yamlEditor';
 'require poll';
 'require request';
@@ -267,19 +268,43 @@ return view.extend({
 		o.default = 'none';
 		o.rmempty = false;
 
-		o = s.option(
-			form.DynamicList,
-			'wan_ifname',
-			_('Network devices excluded from forwarding'),
-			_('DNS requests arriving on these network devices are not forwarded to AdGuardHome')
-		);
+		o = s.option(form.MultiValue, 'forward_ifname', _('Forwarding devices'));
 		o.depends('redirect', 'redirect');
 		o.retain = true;
-		o.datatype = 'string';
-		o.rmempty = true;
-		interfaces.filter(function(name) { return name !== 'lo'; }).forEach(function(name) {
-			o.value(name, name);
-		});
+		o.rmempty = false;
+		o.forcewrite = true;
+		o.renderWidget = function(section, index, value) {
+			var selected = L.toArray(value);
+			var devices = Array.from(new Set(interfaces.concat(selected))).filter(function(name) {
+				return name !== 'lo' && /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,14}$/.test(name);
+			}).sort(L.naturalCompare);
+			var id = this.cbid(section);
+			var disabled = this.readonly || this.map.readonly;
+			var group = E('div', { id: id, class: 'agh-devices', role: 'group', 'aria-label': _('Forwarding devices') });
+			var widget = new ui.AbstractElement();
+			widget.node = group;
+			widget.options = {};
+			widget.getValue = function() {
+				return Array.from(group.querySelectorAll('input:checked'), function(input) { return input.value; });
+			};
+			widget.setValue = function(values) {
+				group.querySelectorAll('input').forEach(function(input) { input.checked = L.toArray(values).includes(input.value); });
+			};
+			devices.forEach(function(name) {
+				var input = E('input', { type: 'checkbox', value: name, disabled: disabled ? '' : null });
+				group.appendChild(E('label', {}, [input, E('span', {}, [name])]));
+				widget.setUpdateEvents(input, 'change');
+				widget.setChangeEvents(input, 'change');
+			});
+			if (!devices.length) group.textContent = _('No network devices available');
+			widget.setValue(selected);
+			dom.bindClassInstance(group, widget);
+			return group;
+		};
+		o.write = function(section, value) {
+			this.map.data.set(this.map.config, section, 'forward_ifname', L.toArray(value));
+			this.map.data.unset(this.map.config, section, 'wan_ifname');
+		};
 
 		o = s.option(
 			form.Value,

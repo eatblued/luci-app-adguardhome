@@ -125,18 +125,19 @@ return view.extend({
 		}
 
 		function confirmAction(action, id, label, description, question) {
-			var buttonClass = action === 'delete' ? 'cbi-button-remove' : 'cbi-button-apply';
 			ui.showModal(label, [
-				E('p', {}, [description]),
-				E('p', {}, [question]),
-				E('div', { 'class': 'right' }, [
-					E('button', { 'class': 'btn', 'type': 'button', 'click': ui.hideModal }, _('Cancel')), ' ',
-					E('button', { 'class': 'btn cbi-button ' + buttonClass, 'type': 'button', 'click': function() {
-						ui.hideModal();
-						run(action, id);
-					} }, label)
+				E('div', { class: 'agh-confirm' }, [
+					E('p', { class: 'agh-target' }, [description]),
+					E('p', {}, [question]),
+					E('div', { class: 'agh-confirm-actions right' }, [
+						E('button', { type: 'button', click: ui.hideModal }, _('Cancel')),
+						E('button', { type: 'button', class: action === 'delete' ? 'danger' : 'primary', click: function() {
+							ui.hideModal();
+							run(action, id);
+						} }, _('Confirm'))
+					])
 				])
-			]);
+			], 'agh-backup-dialog');
 		}
 
 		function restoreButton(entry, timeLabel, component) {

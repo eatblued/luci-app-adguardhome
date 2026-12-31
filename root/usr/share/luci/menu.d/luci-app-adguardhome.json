@@ -32,7 +32,7 @@
                 }
         },
         "admin/services/AdGuardHome/backup": {
-                "title": "Backup / Restore",
+                "title": "Backup",
                 "order": 3,
                 "action": {
                         "type": "view",

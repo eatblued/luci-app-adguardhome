@@ -129,7 +129,7 @@ with sync_playwright() as runtime:
                     assert a['y'] + a['height'] <= b['y'] or a['x'] + a['width'] <= b['x']
     page.set_viewport_size({'width': 1120, 'height': 850})
     restore_button(3, 'core').click()
-    expect(dialog.get_by_role('button', name='Restore core')).to_be_visible()
+    expect(dialog.get_by_role('button')).to_have_text(['Cancel', 'Confirm'])
     dialog.get_by_role('button', name='Cancel').click()
     assert len(page.evaluate('actions')) == 1
 
@@ -138,19 +138,19 @@ with sync_playwright() as runtime:
     expect(dialog).to_contain_text('Restore the core and YAML configuration together from this backup?')
     expect(dialog).to_contain_text(entries[2]['version'])
     page.evaluate("() => { historyData.state = 'running'; return refreshHistory(); }")
-    dialog.get_by_role('button', name='Restore both').click()
+    dialog.get_by_role('button', name='Confirm').click()
     assert len(page.evaluate('actions')) == 1
     expect(feedback).to_have_text(busy)
     page.evaluate("() => { historyData.state = 'restored'; return refreshHistory(); }")
     expect(feedback).to_have_text(busy)
     restore_button(2, 'both').click()
     page.evaluate("() => { window.rejectBusy = true; }")
-    dialog.get_by_role('button', name='Restore both').click()
+    dialog.get_by_role('button', name='Confirm').click()
     assert page.evaluate('actions')[-1] == ['restore-both', entries[2]['id']]
     expect(feedback).to_have_text(busy)
     page.evaluate("() => { window.rejectBusy = false; }")
     restore_button(2, 'both').click()
-    dialog.get_by_role('button', name='Restore both').click()
+    dialog.get_by_role('button', name='Confirm').click()
     expect(restore_button(2, 'both')).to_be_disabled()
     assert page.evaluate('actions')[-1] == ['restore-both', entries[2]['id']]
     page.evaluate("() => { historyData.state = 'restored'; return refreshHistory(); }")
@@ -167,7 +167,7 @@ with sync_playwright() as runtime:
     expect(dialog).to_contain_text('Before core update / Core v1.0.0 / YAML')
     expect(dialog).to_contain_text('Permanently delete this backup from the router?')
     page.evaluate('''() => { historyData.entries = historyData.entries.toReversed(); return refreshHistory(); }''')
-    dialog.get_by_role('button', name='Delete backup').click()
+    dialog.get_by_role('button', name='Confirm').click()
     assert page.evaluate('actions')[-1] == ['delete', entries[2]['id']]
     expect(feedback).to_have_text('')
     expect(delete_button(0)).to_be_disabled()
@@ -179,7 +179,7 @@ with sync_playwright() as runtime:
     expect(rows).to_have_count(4)
 
     delete_button(0).click()
-    dialog.get_by_role('button', name='Delete backup').click()
+    dialog.get_by_role('button', name='Confirm').click()
     assert page.evaluate('actions')[-1] == ['delete', 'legacy']
     page.evaluate('''entries => {
         Object.assign(historyData, {entries, state:'deleted', detail:''});
@@ -190,7 +190,7 @@ with sync_playwright() as runtime:
 
     restore_button(2, 'config').click()
     page.evaluate('''() => { historyData.entries = historyData.entries.slice(0, 2); return refreshHistory(); }''')
-    dialog.get_by_role('button', name='Restore configuration').click()
+    dialog.get_by_role('button', name='Confirm').click()
     assert page.evaluate('actions')[-1] == ['restore-config', entries[2]['id']]
     expect(restore_button(1, 'core')).to_be_disabled()
     expect(create_core).to_be_disabled()
@@ -202,7 +202,7 @@ with sync_playwright() as runtime:
 
     finish_action('restored')
     restore_button(1, 'core').click()
-    dialog.get_by_role('button', name='Restore core').click()
+    dialog.get_by_role('button', name='Confirm').click()
     assert page.evaluate('actions')[-1] == ['restore-core', entries[1]['id']]
     finish_action('restored')
 
