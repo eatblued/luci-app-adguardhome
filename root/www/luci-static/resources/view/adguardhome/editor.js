@@ -44,6 +44,7 @@ function loadCodeMirror() {
 return baseclass.extend({
 	render: function(initial, callManualConfig, state) {
 		var config = initial;
+		var path = E('span', { 'class': 'agh-path' });		function setPath(value) {			var split = value.lastIndexOf('/');			path.replaceChildren(value.slice(0, split + 1), E('wbr'), value.slice(split + 1));		}		setPath(initial.path || '');
 		var readonly = !L.hasViewPermission();
 		var editor;
 		var message = E('span', { 'role': 'status' }, '');
@@ -95,6 +96,7 @@ return baseclass.extend({
 				if (!result.revision || result.source === 'error')
 					throw new Error();
 				config = result;
+				setPath(result.path || '');
 				showConfig(config.content, true);
 				message.textContent = '';
 			}).catch(function() {
@@ -157,12 +159,10 @@ return baseclass.extend({
 		state.dirty = dirty;
 		state.refresh = function() { if (editor) editor.refresh(); };
 		var page = E('div', { 'class': 'agh-manual-card' }, [
-				E('div', { 'class': 'agh-head' }, [
-					E('div', { 'class': 'agh-path' }, initial.path || ''),
-					E('div', { 'class': 'agh-toolbar' }, [templateButton, reloadButton])
-				]),
-				editorWrap,
-				E('div', { 'class': 'agh-head' }, [message, saveButton])
+			E('div', { 'class': 'agh-toolbar' }, [templateButton, reloadButton]),
+			editorWrap,
+			E('div', { 'class': 'agh-editor-footer' }, [path, saveButton]),
+			message
 		]);
 		loadCodeMirror().then(function(CodeMirror) {
 			editor = CodeMirror.fromTextArea(configArea, {

@@ -26,7 +26,11 @@ function summarize(entries) {
 	for (var e of entries) {
 		if (e.level === 'debug') {
 			var match = e.body.match(/^dnsproxy: out line_num=\d+ line="([^;"\\\s]+)\\t\d+\\tIN\\t(A|AAAA|CNAME)\\t([^"\\\s]+)"$/);
-			if (!match) continue;
+			if (!match) {
+				// Keep standalone debug events. The Debug filter also shows raw DNS packet fragments.
+				if (!/^dnsproxy: (in|out) line_num=\d+ line=/.test(e.body)) summary.push(e);
+				continue;
+			}
 			var host = match[1].replace(/\.$/, ''), value = match[3].replace(/\.$/, '');
 			var key = host + '|' + e.date + '|' + e.time.slice(0, -1);
 			var group = groups.get(key);
@@ -59,7 +63,7 @@ return view.extend({
 		var note = E('div', { 'class': 'agh-stamp', role: 'status' });
 		var list = E('div', { 'class': 'agh-lines', tabindex: '0', 'aria-label': _('Runtime log') });
 		var filters = ['', 'debug', 'warn', 'error'];
-		var buttons = [_('Summary'), _('Debug'), _('Warning'), _('Error')].map(function(label, i) {
+		var buttons = [_('All'), _('Debug'), _('Warning'), _('Error')].map(function(label, i) {
 			var btn = E('button', { type: 'button', 'aria-pressed': String(i === 0) }, label);
 			btn.onclick = function() {
 				level = filters[i];

@@ -22,7 +22,8 @@ with sync_playwright() as runtime:
         document.body.append(E('div',{id:'view'},view.render()));
     }''', (view/'log.js').read_text())
     lines=page.locator('.agh-line')
-    expect(lines).to_have_count(4)
+    expect(page.locator('.agh-seg button').first).to_have_text('All')
+    expect(lines).to_have_count(5)
     expect(lines.first.locator('b:first-child + time + span')).to_have_count(1)
     expect(page.locator('img,select,a,textarea')).to_have_count(0)
     expect(lines.first.locator('time')).to_have_text('20:01:02')
@@ -31,7 +32,7 @@ with sync_playwright() as runtime:
     for width in [390, 1024]:
         page.set_viewport_size({'width':width,'height':700})
         assert lines.first.locator('time').evaluate('t => {const r=document.createRange();r.selectNodeContents(t);return r.getClientRects().length===1 && t.scrollWidth<=t.clientWidth+1}')
-    for i,n in enumerate([4,1,1,2]):
+    for i,n in enumerate([5,1,1,2]):
         page.locator('.agh-seg button').nth(i).click()
         expect(lines).to_have_count(n)
     page.get_by_role('searchbox').fill('ERROR')

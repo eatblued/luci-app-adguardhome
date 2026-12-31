@@ -53,41 +53,30 @@ function loadBcrypt() {
 
 function renderPasswordPanel() {
 	var input = E('input', {
-		type: 'password', id: 'agh-web-password', autocomplete: 'new-password',
+		type: 'text', id: 'agh-web-password', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off',
 		placeholder: _('New password'), 'aria-label': _('New password'), spellcheck: 'false'
 	});
-	var again = input.cloneNode(false);
-	again.id = 'agh-confirm-password';
-	again.placeholder = _('Confirm password');
-	again.setAttribute('aria-label', again.placeholder);
-	var show = E('button', {type:'button',class:'btn'}, _('Show password'));
-	show.onclick = function() {
-		var reveal = input.type === 'password';
-		input.type = again.type = reveal ? 'text' : 'password';
-		show.textContent = reveal ? _('Hide password') : _('Show password');
-	};
 	var submit = E('button', { type: 'button', 'class': 'btn cbi-button cbi-button-apply' }, _('Change password'));
 	var notice = E('span', { role: 'status', 'aria-live': 'polite' });
 	var panel = E('details', { 'class': 'agh-password' }, [
 		E('summary', {}, _('Change browser management password')),
-		E('div', { 'class': 'agh-password-row' }, [input, show, again, submit]),
+		E('div', { 'class': 'agh-password-row' }, [input, submit]),
 		notice
 	]);
 	var busy = false;
 	function sync() {
-		again.disabled = input.disabled = busy || !L.hasViewPermission();
+		input.disabled = busy || !L.hasViewPermission();
 		submit.disabled = input.disabled || !input.value;
 	}
 	panel.ontoggle = function() {
 		if (!panel.open) {
-			input.value = again.value = '';
-			if (input.type !== 'password') show.click();
+			input.value = '';
 			notice.textContent = '';
 			sync();
 		}
 	};
-	again.oninput = input.oninput = function() { notice.textContent = ''; sync(); };
-	again.onkeydown = input.onkeydown = function(event) {
+	input.oninput = function() { notice.textContent = ''; sync(); };
+	input.onkeydown = function(event) {
 		if (event.key === 'Enter' && !event.isComposing) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -96,12 +85,6 @@ function renderPasswordPanel() {
 	};
 	submit.onclick = async function() {
 		if (busy || !input.value || !L.hasViewPermission()) return;
-		if (again.value !== input.value) {
-			notice.className = 'error';
-			notice.textContent = _('Passwords do not match');
-			again.focus();
-			return;
-		}
 		busy = true;
 		sync();
 		notice.className = '';
@@ -116,8 +99,7 @@ function renderPasswordPanel() {
 			var bcrypt = await loadBcrypt();
 			if (!panel.open || !input.value) return;
 			var hash = bcrypt.hashSync(input.value);
-			input.value = again.value = '';
-			if (input.type !== 'password') show.click();
+			input.value = '';
 			var result = await callChangeWebPassword(hash, config.revision);
 			notice.className = result.changed ? 'ok' : 'error';
 			if (result.changed) notice.textContent = _('Password changed');
@@ -129,8 +111,7 @@ function renderPasswordPanel() {
 			notice.className = 'error';
 			notice.textContent = _('Password change failed');
 		} finally {
-			input.value = again.value = '';
-			if (input.type !== 'password') show.click();
+			input.value = '';
 			busy = false;
 			sync();
 		}
@@ -583,7 +564,7 @@ return view.extend({
 				caption.remove();
 			});
 			var enabled = settingsFields.querySelector('[data-name="enabled"]');
-			if (enabled) enabled.prepend(E('div',{class:'agh-title chip'},_('Basic settings')));
+			if (enabled) enabled.prepend(E('div',{class:'agh-title sliders'},_('Basic settings')));
 			var paths = E('details', {}, [E('summary', {}, _('Core and file paths'))]);
 			['binpath', 'configpath', 'workdir'].forEach(function(name) {
 				var field = node.querySelector('[data-name="' + name + '"]');

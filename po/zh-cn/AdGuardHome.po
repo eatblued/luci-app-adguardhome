@@ -641,8 +641,8 @@ msgstr "刷新"
 msgid "Search logs"
 msgstr "搜索日志"
 
-msgid "Summary"
-msgstr "摘要"
+msgid "All"
+msgstr "全部"
 
 msgid "entries"
 msgstr "条"
@@ -667,18 +667,6 @@ msgstr "解析"
 
 msgid "Configuration changed. Please try again."
 msgstr "配置已变更，请重试。"
-
-msgid "Confirm password"
-msgstr "确认密码"
-
-msgid "Show password"
-msgstr "显示密码"
-
-msgid "Hide password"
-msgstr "隐藏密码"
-
-msgid "Passwords do not match"
-msgstr "两次输入不一致"
 
 msgid "Enable and start at boot"
 msgstr "启用并开机自启"
