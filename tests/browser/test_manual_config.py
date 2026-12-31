@@ -38,25 +38,35 @@ with sync_playwright() as runtime:
             disk.content = data.content + '# on disk\n';
             return {saved:true, validated:true};
         }};
-        const view = new Function('view', 'rpc', 'status', 'L', 'E', '_', source)(
+        const view = new Function('baseclass', 'rpc', 'status', 'L', 'E', '_', source)(
             {extend: x => x}, rpc, {render: () => ({node:E('header'), refresh(){}})},
             {resource: () => 'data:text/css,', hasViewPermission: () => true}, E, x => x);
         for (let i = 0; i < 2; i++)
-            document.body.append(view.render(await view.load()));
+            {
+                const read = rpc.declare({method:'getManualConfig'});
+                const panel = document.createElement('details');
+                panel.open = true;
+                const state = {};
+                panel.append(view.render(await read(), read, state));
+                panel.ontoggle = () => { if (panel.open) state.refresh(); };
+                document.body.append(panel);
+            }
         const create = new Function('rpc','L','E','_',base.split('var callInterfaces =')[0]+'return renderPasswordPanel;')(
             rpc,{hasViewPermission:()=>true},E,x=>x);
         document.body.prepend(create());
         window.editor = i => document.querySelectorAll('.CodeMirror')[i].CodeMirror;
-    }''', [(RESOURCES / 'view/adguardhome'/name).read_text() for name in ('manual.js','base.js')])
+    }''', [(RESOURCES / 'view/adguardhome'/name).read_text() for name in ('editor.js','manual.js')])
     cards = page.locator('.agh-manual-card')
     first, second = cards.nth(0), cards.nth(1)
     expect(cards.locator('input[type=password]')).to_have_count(0)
     panel = page.locator('.agh-password')
-    password = panel.locator('input[type=password]')
+    password = panel.locator('#agh-web-password')
+    confirm = panel.locator('#agh-confirm-password')
     change = panel.get_by_role('button', name='Change password')
-    save = first.get_by_role('button', name='Save & Apply')
+    save = first.get_by_role('button', name='Save and apply YAML')
     panel.locator('summary').click()
     password.fill('test')
+    confirm.fill('test')
     page.evaluate('window.hold = new Promise(resolve => window.resume = resolve); void 0')
     change.click()
     expect(change).to_be_disabled()
@@ -75,7 +85,12 @@ with sync_playwright() as runtime:
     assert page.evaluate('editor(0).getValue()') == 'password: new\n# on disk\n'
 
     page.evaluate("editor(1).setValue('password: old\\n# draft\\n')")
-    second.get_by_role('button', name='Save & Apply').click()
+    second.evaluate('el => el.closest("details").open = false')
+    expect(second).to_be_hidden()
+    second.evaluate('el => el.closest("details").open = true')
+    expect(second).to_be_visible()
+    assert 'draft' in page.evaluate('editor(1).getValue()')
+    second.get_by_role('button', name='Save and apply YAML').click()
     expect(second).to_contain_text('Config changed on disk')
     assert page.evaluate('editor(1).getValue()') == 'password: old\n# draft\n'
     assert page.evaluate('disk.content') == 'password: new\n# on disk\n'
@@ -94,6 +109,7 @@ with sync_playwright() as runtime:
     expect(first).to_contain_text('Unable to read config')
     expect(save).to_be_disabled()
     password.fill('another')
+    confirm.fill('another')
     change.click()
     expect(panel).to_contain_text('Password change failed')
     expect(password).to_have_value('')

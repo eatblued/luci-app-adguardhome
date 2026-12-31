@@ -587,7 +587,6 @@ start_service() {
             ln -s /tmp/sessions.db "$workdir/data/sessions.db" 2>/dev/null
         fi
     fi
-    local web_host httpport
     config_get binpath $CONFIGURATION binpath "/usr/bin/AdGuardHome/AdGuardHome"
 
     mkdir -p "${binpath%/*}"
@@ -600,19 +599,6 @@ start_service() {
     fi
 
     set -- "$binpath" -c "$configpath" -w "$workdir"
-    config_get httpport $CONFIGURATION httpport 3000
-    if "$binpath" --help 2>&1 | grep -q -e '^[[:space:]]*--web-addr '; then
-        web_host=0.0.0.0
-        if [ -e "$configpath" ]; then
-            web_host="$(sh /usr/share/AdGuardHome/web_host.sh "$binpath" "$configpath")" || {
-                logger -t AdGuardHome "Cannot read the web listener address from $configpath"
-                return 1
-            }
-        fi
-        set -- "$@" --web-addr "$web_host:$httpport"
-    else
-        set -- "$@" -p "$httpport"
-    fi
     if [ -f "$configpath" ]; then
         sh /usr/share/AdGuardHome/log_config.sh "$configpath" || {
             logger -t AdGuardHome "Unable to configure log rotation"

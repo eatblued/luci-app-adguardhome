@@ -1,7 +1,14 @@
 'use strict';
 'require view';
+'require form';
+'require view/adguardhome/editor as yamlEditor';
+'require poll';
+'require request';
 'require rpc';
+'require ui';
+'require view/adguardhome/status as status';
 
+var readDnsPath = rpc.declare({ object: 'luci.adguardhome', method: 'getDnsPath', expect: {'':{}}, reject: true });
 var callManualConfig = rpc.declare({
 	object: 'luci.adguardhome',
 	method: 'getManualConfig',
@@ -9,196 +16,605 @@ var callManualConfig = rpc.declare({
 	reject: true
 });
 
-var callSetManualConfig = rpc.declare({
+var callChangeWebPassword = rpc.declare({
 	object: 'luci.adguardhome',
-	method: 'setManualConfig',
-	params: [ 'content', 'revision' ],
+	method: 'changeWebPassword',
+	params: [ 'hash', 'revision' ],
 	expect: { '': {} },
 	reject: true
 });
 
-var codeMirrorLoader;
+var bcryptLoader;
 
-function loadCodeMirror() {
-	if (window.CodeMirror)
-		return Promise.resolve(window.CodeMirror);
-	if (!codeMirrorLoader) {
-		codeMirrorLoader = new Promise(function(resolve, reject) {
-			var stylesheet = document.createElement('link');
-			stylesheet.rel = 'stylesheet';
-			stylesheet.href = L.resource('codemirror/lib/codemirror.css');
-			document.head.appendChild(stylesheet);
-			var theme = document.createElement('link');
-			theme.rel = 'stylesheet';
-			theme.href = L.resource('codemirror/theme/dracula.css');
-			document.head.appendChild(theme);
+function loadBcrypt() {
+	if (window.TwinBcrypt)
+		return Promise.resolve(window.TwinBcrypt);
+
+	if (!bcryptLoader) {
+		bcryptLoader = new Promise(function(resolve, reject) {
 			var script = document.createElement('script');
-			script.src = L.resource('codemirror/lib/codemirror.js');
+			script.src = L.resource('twin-bcrypt.min.js');
 			script.onload = function() {
-				var yaml = document.createElement('script');
-				yaml.src = L.resource('codemirror/mode/yaml/yaml.js');
-				yaml.onload = function() { resolve(window.CodeMirror); };
-				yaml.onerror = reject;
-				document.head.appendChild(yaml);
+				if (window.TwinBcrypt)
+					resolve(window.TwinBcrypt);
+				else
+					reject(new Error('bcrypt unavailable'));
 			};
 			script.onerror = reject;
 			document.head.appendChild(script);
+		}).catch(function(error) {
+			bcryptLoader = null;
+			throw error;
 		});
 	}
-	return codeMirrorLoader;
+
+	return bcryptLoader;
+}
+
+function renderPasswordPanel() {
+	var input = E('input', {
+		type: 'password', id: 'agh-web-password', autocomplete: 'new-password',
+		placeholder: _('New password'), 'aria-label': _('New password'), spellcheck: 'false'
+	});
+	var again = input.cloneNode(false);
+	again.id = 'agh-confirm-password';
+	again.placeholder = _('Confirm password');
+	again.setAttribute('aria-label', again.placeholder);
+	var show = E('button', {type:'button',class:'btn'}, _('Show password'));
+	show.onclick = function() {
+		var reveal = input.type === 'password';
+		input.type = again.type = reveal ? 'text' : 'password';
+		show.textContent = reveal ? _('Hide password') : _('Show password');
+	};
+	var submit = E('button', { type: 'button', 'class': 'btn cbi-button cbi-button-apply' }, _('Change password'));
+	var notice = E('span', { role: 'status', 'aria-live': 'polite' });
+	var panel = E('details', { 'class': 'agh-password' }, [
+		E('summary', {}, _('Change browser management password')),
+		E('div', { 'class': 'agh-password-row' }, [input, show, again, submit]),
+		notice
+	]);
+	var busy = false;
+	function sync() {
+		again.disabled = input.disabled = busy || !L.hasViewPermission();
+		submit.disabled = input.disabled || !input.value;
+	}
+	panel.ontoggle = function() {
+		if (!panel.open) {
+			input.value = again.value = '';
+			if (input.type !== 'password') show.click();
+			notice.textContent = '';
+			sync();
+		}
+	};
+	again.oninput = input.oninput = function() { notice.textContent = ''; sync(); };
+	again.onkeydown = input.onkeydown = function(event) {
+		if (event.key === 'Enter' && !event.isComposing) {
+			event.preventDefault();
+			event.stopPropagation();
+			submit.click();
+		}
+	};
+	submit.onclick = async function() {
+		if (busy || !input.value || !L.hasViewPermission()) return;
+		if (again.value !== input.value) {
+			notice.className = 'error';
+			notice.textContent = _('Passwords do not match');
+			again.focus();
+			return;
+		}
+		busy = true;
+		sync();
+		notice.className = '';
+		notice.textContent = _('Changing password...');
+		try {
+			var config = await callManualConfig();
+			if (config.source !== 'current' || !config.revision) {
+				notice.className = 'error';
+				notice.textContent = _('Unable to read config');
+				return;
+			}
+			var bcrypt = await loadBcrypt();
+			if (!panel.open || !input.value) return;
+			var hash = bcrypt.hashSync(input.value);
+			input.value = again.value = '';
+			if (input.type !== 'password') show.click();
+			var result = await callChangeWebPassword(hash, config.revision);
+			notice.className = result.changed ? 'ok' : 'error';
+			if (result.changed) notice.textContent = _('Password changed');
+			else if (result.reason === 'busy') notice.textContent = _('Another core task is running. This operation did not start. Try again when it finishes.');
+			else if (result.reason === 'reload_failed') notice.textContent = _('Service reload failed. Reload the configuration to check the saved changes.');
+			else if (result.reason === 'conflict') notice.textContent = _('Configuration changed. Please try again.');
+			else notice.textContent = _('Password change failed');
+		} catch (err) {
+			notice.className = 'error';
+			notice.textContent = _('Password change failed');
+		} finally {
+			input.value = again.value = '';
+			if (input.type !== 'password') show.click();
+			busy = false;
+			sync();
+		}
+	};
+	sync();
+	return panel;
+}
+
+var callInterfaces = rpc.declare({
+	object: 'luci.adguardhome',
+	method: 'getInterfaces',
+	expect: { '': {} },
+	reject: true
+});
+
+var callCoreUpdate = rpc.declare({
+	object: 'luci.adguardhome',
+	method: 'getCoreUpdate',
+	expect: { '': {} },
+	reject: true
+});
+
+var callStartCoreUpdate = rpc.declare({
+	object: 'luci.adguardhome',
+	method: 'startCoreUpdate',
+	params: [ 'force' ],
+	expect: { '': {} },
+	reject: true
+});
+
+var callPrepareCoreUpload = rpc.declare({
+	object: 'luci.adguardhome', method: 'prepareCoreUpload', expect: { '': {} }, reject: true
+});
+var callStartCoreUpload = rpc.declare({
+	object: 'luci.adguardhome', method: 'startCoreUpload', params: [ 'token', 'sha256' ], expect: { '': {} }, reject: true
+});
+var callCancelCoreUpload = rpc.declare({
+	object: 'luci.adguardhome', method: 'cancelCoreUpload', params: [ 'token' ], reject: true
+});
+
+function localizeUpdateLog(log) {
+	return log.split('\n').map(function(line) {
+		if (!line)
+			return '';
+		var translated = _(line, 'Core update log');
+		var separator = line.indexOf(': ');
+		if (translated !== line || separator === -1)
+			return translated;
+
+		var label = line.slice(0, separator);
+		var value = line.slice(separator + 2);
+		if (label === 'Current AdGuard Home version' && value === 'unknown')
+			value = _('unknown', 'Core update log');
+		return _(label, 'Core update log') + ': ' + value;
+	}).join('\n');
+}
+
+function updateProgress(result) {
+	if (result.phase === 'downloading') {
+		var label = _('Downloading', 'Core update log');
+		var bytes = Math.max(0, Number(result.downloaded) || 0);
+		var total = Number(result.total) || 0;
+		if (!bytes && !total)
+			return label + '...';
+		var unit = Math.max(bytes, total) < 1048576 ? 1024 : 1048576;
+		var suffix = unit === 1024 ? ' KiB' : ' MiB';
+		var progress = label + ' ' + (bytes / unit).toFixed(1);
+		if (total <= 0)
+			return progress + suffix;
+		var percent = Math.min(100, Math.floor(100 * bytes / total));
+		return progress + ' / ' + (total / unit).toFixed(1) + suffix + ' (' + percent + '%)';
+	}
+	return {
+		checking: _('Check...'),
+		verifying: _('Verifying core...'),
+		backing_up: _('Backing up core and YAML...'),
+		installing: _('Installing core...'),
+		restarting: _('Restarting service...')
+	}[result.phase] || '';
 }
 
 return view.extend({
-	handleSave: null,
-	handleSaveApply: null,
-	handleReset: null,
-
-	load: function() {
-		return callManualConfig().catch(function() {
-			return { content: '', template: '', source: 'error' };
-		});
+	handleSave: function(ev) {
+		if (this.yaml && this.yaml.dirty()) {
+			ui.addNotification(null, E('p', {}, _('Save or reload the YAML draft first.')), 'warning');
+			return Promise.reject(new Error(_('Save or reload the YAML draft first.')));
+		}
+		return view.prototype.handleSave.call(this, ev);
 	},
 
-	render: function(initial) {
-		var config = initial;
-		var readonly = !L.hasViewPermission();
-		var editor;
-		var message = E('span', { 'role': 'status' }, '');
-		var configArea = E('textarea', {
-			'class': 'cbi-input-textarea',
-			'rows': 20,
-			'wrap': 'off',
-			'style': 'width:100%;box-sizing:border-box;font-family:monospace;'
+	handleSaveApply: async function(ev, mode) {
+		var target = {
+			mode: this.redirectOption.formvalue('AdGuardHome') || 'none',
+			enabled: this.enabledOption.formvalue('AdGuardHome') === '1'
+		};
+		if (target.mode !== 'none' && target.enabled && (await readDnsPath()).external && !window.confirm('已检测到外部 DNS 转发，额外接管可能造成冲突。仍要继续吗？')) return Promise.resolve();
+		this.sharedStatus.beginSwitch(target);
+		return this.handleSave(ev).then(function() {
+			ui.changes.apply(mode == '0');
+		}).catch(function(error) {
+			this.sharedStatus.cancelSwitch();
+			throw error;
+		}.bind(this));
+	},
+
+	load: function() {
+		return callInterfaces().catch(function() { return { interfaces: [] }; });
+	},
+
+	render: function(data) {
+		let m, s, o;
+		var self = this;
+		var interfaces = data.interfaces || [];
+
+		m = new form.Map('AdGuardHome');
+
+		s = m.section(
+			form.TypedSection,
+			'AdGuardHome'
+		);
+
+		s.anonymous = true;
+		s.addremove = false;
+		s.renderContents = function(cfgsections, nodes) {
+			var card = form.TypedSection.prototype.renderContents.call(this, cfgsections, nodes);
+			card.classList.add('agh-compact-card', 'agh-base-card');
+			return card;
+		};
+
+		o = s.option(
+			form.Flag,
+			'enabled',
+			_('Enable and start at boot')
+		);
+		this.enabledOption = o;
+		o.default = '0';
+		o.rmempty = false;
+
+		o = s.option(
+			form.ListValue,
+			'redirect',
+			_('DNS handling mode')
+		);
+
+		this.redirectOption = o;
+		o.widget = 'radio';
+		o.orientation = 'vertical';
+		o.value('none', _('Do not handle DNS'));
+		o.value('redirect', _('Forward port 53 requests through the firewall (recommended)'));
+		o.value('dnsmasq-upstream', _('Run as dnsmasq upstream server'));
+		o.value('exchange', _('Use port 53 instead of dnsmasq'));
+
+		o.default = 'none';
+		o.rmempty = false;
+
+		o = s.option(
+			form.DynamicList,
+			'wan_ifname',
+			_('Network devices excluded from forwarding'),
+			_('DNS requests arriving on these network devices are not forwarded to AdGuardHome')
+		);
+		o.depends('redirect', 'redirect');
+		o.retain = true;
+		o.datatype = 'string';
+		o.rmempty = true;
+		interfaces.filter(function(name) { return name !== 'lo'; }).forEach(function(name) {
+			o.value(name, name);
 		});
-		var editorWrap = E('div', { 'class': 'agh-editor-wrap' }, configArea);
-		var templateButton = E('button', {
-			'class': 'btn cbi-button', 'type': 'button'
-		}, _('Use template'));
-		var reloadButton = E('button', {
-			'class': 'btn cbi-button', 'type': 'button'
-		}, _('Reload Config'));
-		var saveButton = E('button', {
-			'class': 'btn cbi-button cbi-button-apply', 'type': 'button'
-		}, _('Save & Apply'));
-		function setBusy(busy) {
-			var locked = busy || readonly || !config.revision;
-			reloadButton.disabled = busy;
-			saveButton.disabled = configArea.readOnly = locked;
-			templateButton.disabled = locked || !config.template;
-			if (editor)
-				editor.setOption('readOnly', locked);
-		}
 
-		function content() {
-			return editor ? editor.getValue() : configArea.value;
-		}
+		o = s.option(
+			form.Value,
+			'binpath',
+			_('Bin Path')
+		);
+		o.default = '/usr/bin/AdGuardHome/AdGuardHome';
+		o.rmempty = false;
 
-		function dirty() {
-			return content() !== (config.content || '').replace(/\r\n?/g, '\n');
-		}
+		o = s.option(
+			form.Value,
+			'configpath',
+			_('Config Path')
+		);
+		o.default = '/etc/AdGuardHome.yaml';
+		o.rmempty = false;
 
-		function showConfig(text, reset) {
-			if (editor) {
-				editor.setValue(text);
-				// 重新载入后撤销栈不能带回旧密码或旧配置.
-				if (reset)
-					editor.clearHistory();
-			} else
-				configArea.value = text;
-		}
+		o = s.option(
+			form.Value,
+			'workdir',
+			_('Work dir')
+		);
+		o.default = '/usr/bin/AdGuardHome';
+		o.rmempty = false;
 
-		function refreshConfig() {
-			return callManualConfig().then(function(result) {
-				if (!result.revision || result.source === 'error')
-					throw new Error();
-				config = result;
-				showConfig(config.content, true);
-				message.textContent = '';
-			}).catch(function() {
-				// 保留编辑区内容供复制, 直到重新取得与磁盘内容匹配的版本.
-				config.revision = null;
-				message.textContent = _('Unable to read config');
+
+		return m.render().then(function(node) {
+			var packageNote = E('div', { 'class': 'cbi-value-description agh-core-package' });
+			var sharedStatus = status.render(function(info) {
+				var manager = info.package_manager;
+				packageNote.textContent = manager === 'apk' || manager === 'opkg'
+					? _('This core is managed by %s. Updating it here leaves the recorded package version unchanged.').replace('%s', manager)
+					: '';
 			});
-		}
+			self.sharedStatus = sharedStatus;
+			var updateButton = E('button', {
+				'class': 'btn cbi-button agh-update', 'type': 'button'
+			}, _('Update core'));
+			var forceButton = E('button', {
+				'class': 'btn cbi-button agh-force', 'type': 'button'
+			}, _('Force update'));
+			var uploadButton = E('button', {
+				'class': 'btn cbi-button', 'type': 'button'
+			}, _('Upload core'));
+			var updateMessage = E('span', { 'class': 'agh-update-status', 'role': 'status' }, '');
+			var fileInput = E('input', { 'class': 'cbi-input-file', 'type': 'file', 'aria-label': _('Core file') });
+			var fileError = E('p', { 'role': 'alert' });
+			var digestInput = E('input', {
+				'class': 'cbi-input-text', 'id': 'agh-upload-sha256', 'type': 'text',
+				'autocomplete': 'off', 'autocapitalize': 'none', 'spellcheck': 'false',
+				'aria-describedby': 'agh-upload-sha256-error'
+			});
+			var digestError = E('p', { 'id': 'agh-upload-sha256-error', 'role': 'alert' });
+			var installButton = E('button', {
+				'class': 'btn cbi-button cbi-button-apply', 'type': 'button'
+			}, _('Upload and install'));
+			var reverseLog = E('input', { 'type': 'checkbox' });
+			var updateLog = E('textarea', {
+				'class': 'cbi-input-textarea agh-update-log', 'rows': 8, 'readonly': 'readonly',
+				'style': 'display:none;'
+			});
+			var logOptions = E('label', { 'class': 'agh-update-options', 'style': 'display:none;' }, [
+				reverseLog, E('span', {}, _('reverse'))
+			]);
+			var updatePanel = E('div', { 'class': 'agh-compact-card agh-core' }, [
+				E('div', { 'class': 'agh-head' }, [
+					E('div', { 'class': 'agh-title chip' }, [ _('Core management') ]),
+					E('div', { 'class': 'agh-toolbar' }, [updateButton, uploadButton, forceButton])
+				]),
+				updateMessage, packageNote, logOptions, updateLog
+			]);
+			var lastLog = '';
+			var starting = false;
+			var startError = '';
+			var statusRequest = 0;
+			var activeUpdate = false;
+			var updateFinishedHere = false;
+			var messages = {
+				current: _('Already up to date'),
+				finished: _('Updated'),
+				start_failed: _('Core installed, service failed to start'),
+				failure: _('Update failed'),
+				restore_start_failed: _('Service failed to start during restore'),
+				rollback_failed: _('Rollback incomplete. The previous files are kept for the next attempt.', 'Core update log'),
+				rollback_start_failed: _('The previous files were restored, but the original service failed to start.', 'Core update log'),
+				backup_failed: _('Backup failed'),
+				restore_failed: _('Restore failed'),
+				delete_failed: _('Delete failed')
+			};
 
-		function failure(result, fallback) {
-			if (result.reason === 'conflict')
-				return _('Config changed on disk. Copy any edits you want to keep before reloading.');
-			if (result.reason === 'busy')
-				return _('Another core task is running. This operation did not start. Try again when it finishes.');
-			if (result.reason === 'reload_failed')
-				return _('Service reload failed. Reload the configuration to check the saved changes.');
-			if (result.reason === 'validation_failed')
-				return _('Configuration validation failed.') + (result.log ? ' ' + result.log : '');
-			return fallback;
-		}
+			function selectedDigest() {
+				var value = digestInput.value.trim();
+				if (!value)
+					return '';
+				var match = /^(?:sha256:)?([0-9a-f]{64})$/i.exec(value);
+				return match ? match[1].toLowerCase() : null;
+			}
 
-		function canDiscard() {
-			return !dirty() || window.confirm(_('Discard unsaved YAML changes?'));
-		}
+			function updateSelection() {
+				var file = fileInput.files[0];
+				var invalid = file && (file.size === 0 || file.size > 128 * 1024 * 1024);
+				var invalidDigest = selectedDigest() === null;
+				fileError.hidden = !invalid;
+				fileError.textContent = invalid ? _('Choose a non-empty file of up to 128 MiB.') : '';
+				digestError.hidden = !invalidDigest;
+				digestError.textContent = invalidDigest ? _('Enter 64 hexadecimal characters with or without the sha256: prefix.') : '';
+				digestInput.setAttribute('aria-invalid', String(invalidDigest));
+				installButton.disabled = uploadButton.disabled || !file || invalid || invalidDigest;
+			}
 
-		templateButton.addEventListener('click', function() {
-			if (!canDiscard())
-				return;
-			message.textContent = '';
-			showConfig(config.template, false);
-		});
-		reloadButton.addEventListener('click', function() {
-			if (!canDiscard())
-				return;
-			setBusy(true);
-			return refreshConfig().finally(function() { setBusy(false); });
-		});
-		saveButton.addEventListener('click', function() {
-			setBusy(true);
-			message.textContent = _('Saving...');
-			return callSetManualConfig(content(), config.revision).then(function(result) {
-				if (!result.saved) {
-					message.textContent = failure(result, _('Save failed'));
+			function setBusy(busy) {
+				updateButton.disabled = forceButton.disabled = uploadButton.disabled = !!(busy || m.readonly);
+				updateSelection();
+			}
+			setBusy(false);
+
+			function showLog() {
+				updateLog.value = reverseLog.checked ? lastLog.split('\n').reverse().join('\n') : lastLog;
+			}
+			reverseLog.addEventListener('change', showLog);
+
+			function showUpdateStatus(result) {
+				var state = result.state || 'idle';
+				if (state === 'running') {
+					startError = '';
+					activeUpdate = true;
+				} else if (activeUpdate && state !== 'idle') {
+					activeUpdate = false;
+					updateFinishedHere = true;
+					sharedStatus.refresh();
+				}
+
+				setBusy(state === 'running');
+				if (state === 'running' || updateFinishedHere) {
+					updateMessage.textContent = state === 'running' ? updateProgress(result) : messages[state] || '';
+					if (state === 'failure' && result.reason === 'target_yaml_invalid')
+						updateMessage.textContent += ': ' + _('The target core could not validate the current YAML configuration.', 'Core update log');
+					lastLog = localizeUpdateLog(result.log || '');
+					logOptions.style.display = lastLog ? 'inline-flex' : 'none';
+					updateLog.style.display = lastLog ? 'block' : 'none';
+					showLog();
+				} else {
+					updateMessage.textContent = startError;
+					lastLog = '';
+					logOptions.style.display = updateLog.style.display = 'none';
+				}
+			}
+
+			function refreshUpdate() {
+				if (starting)
+					return;
+				var request = ++statusRequest;
+				return Promise.resolve(callCoreUpdate()).then(function(result) {
+					if (request === statusRequest)
+						showUpdateStatus(result);
+				}).catch(function() {
+					if (request === statusRequest)
+						updateMessage.textContent = _('Update status unavailable');
+				});
+			}
+
+			function runUpdate(start, message, failure) {
+				if (updateButton.disabled)
+					return;
+				starting = true;
+				startError = '';
+				statusRequest++;
+				activeUpdate = true;
+				updateFinishedHere = false;
+				setBusy(true);
+				updateMessage.textContent = message;
+				lastLog = '';
+				showLog();
+				updateLog.style.display = logOptions.style.display = 'none';
+				return start().then(function(result) {
+					starting = false;
+					if (!result.started) {
+						if (result.reason !== 'busy')
+							throw new Error();
+						ui.addNotification(null, E('p', {}, _('Another core task is running. This operation did not start. Try again when it finishes.')));
+					}
+					return refreshUpdate();
+				}).catch(function() {
+					starting = false;
+					activeUpdate = false;
+					setBusy(false);
+					startError = failure;
+					updateMessage.textContent = startError;
+				});
+			}
+
+			function startUpdate(force) {
+				return runUpdate(function() { return callStartCoreUpdate(force); }, _('Check...'), _('Unable to start update'));
+			}
+
+			async function uploadCore(file, digest) {
+				var upload = await callPrepareCoreUpload();
+				if (!upload.token || !upload.path)
+					throw new Error();
+
+				var started = false;
+				try {
+					var data = new FormData();
+					data.append('sessionid', rpc.getSessionID());
+					data.append('filename', upload.path);
+					data.append('filedata', file);
+					var response = await request.post(L.env.cgi_base + '/cgi-upload', data, {
+						timeout: 0,
+						progress: function(event) {
+							if (event.lengthComputable && event.total > 0)
+								updateMessage.textContent = _('Uploading core...') + ' ' + Math.floor(event.loaded * 100 / event.total) + '%';
+						}
+					});
+					var receipt = response.json();
+					if (!response.ok || !receipt || receipt.failure || Number(receipt.size) !== file.size)
+						throw new Error();
+					var result = await callStartCoreUpload(upload.token, digest);
+					started = result.started;
+					return result;
+				} finally {
+					if (!started)
+						await callCancelCoreUpload(upload.token).catch(function() {});
+				}
+			}
+
+			fileInput.addEventListener('change', updateSelection);
+			digestInput.addEventListener('input', updateSelection);
+			installButton.addEventListener('click', function() {
+				var digest = selectedDigest();
+				if (installButton.disabled || digest === null)
+					return;
+				var file = fileInput.files[0];
+				ui.hideModal();
+				fileInput.value = '';
+				return runUpdate(function() { return uploadCore(file, digest); }, _('Uploading core...'), _('Unable to upload or install the core.'));
+			});
+			uploadButton.addEventListener('click', function() {
+				if (uploadButton.disabled)
+					return;
+				fileInput.value = '';
+				digestInput.value = '';
+				updateSelection();
+				ui.showModal(_('Upload core'), [
+					E('p', {}, _('Choose the AdGuard Home Linux binary or its official .tar.gz archive for this device (up to 128 MiB). Use a trusted source.')),
+					fileInput, fileError,
+					E('div', { 'class': 'agh-upload-digest' }, [
+						E('label', { 'for': digestInput.id }, _('File SHA-256 (optional)')),
+						digestInput, digestError
+					]),
+					E('div', { 'class': 'right' }, [
+						E('button', { 'class': 'btn', 'type': 'button', 'click': ui.hideModal }, _('Cancel')), ' ', installButton
+					])
+				]);
+			});
+			updateButton.addEventListener('click', function() { return startUpdate(false); });
+			forceButton.addEventListener('click', function() { return startUpdate(true); });
+			// Check once on entry and only poll while an upgrade is in flight.
+			refreshUpdate();
+			poll.add(function() {
+				if (!document.hidden && activeUpdate && !starting) return refreshUpdate();
+			}, 1);
+			var settingsCard = node.querySelector('.cbi-section');
+			var settingsFields = settingsCard.querySelector('.cbi-section-node') || settingsCard;
+			var names = {
+				none: _('No interception'),
+				redirect: _('Firewall forwarding'),
+				'dnsmasq-upstream': _('dnsmasq upstream'),
+				exchange: _('Take over port 53')
+			};
+			var radios = settingsFields.querySelectorAll('[data-name="redirect"] .cbi-radio');
+			radios.forEach(function(row) {
+				var input = row.querySelector('input[type="radio"]');
+				var label = row.querySelector('label');
+				var caption = row.querySelector('span');
+				if (!input || !label || !caption) return;
+				var group = row.parentNode;
+				group.classList.add('agh-dns-segment');
+				group.setAttribute('role', 'radiogroup');
+				group.setAttribute('aria-label', _('DNS handling mode'));
+				label.title = caption.textContent;
+				label.textContent = names[input.value] || caption.textContent;
+				caption.remove();
+			});
+			var enabled = settingsFields.querySelector('[data-name="enabled"]');
+			if (enabled) enabled.prepend(E('div',{class:'agh-title chip'},_('Basic settings')));
+			var paths = E('details', {}, [E('summary', {}, _('Core and file paths'))]);
+			['binpath', 'configpath', 'workdir'].forEach(function(name) {
+				var field = node.querySelector('[data-name="' + name + '"]');
+				if (field) paths.appendChild(field);
+			});
+			settingsFields.appendChild(sharedStatus.feedback);
+			settingsFields.appendChild(renderPasswordPanel());
+			settingsFields.appendChild(paths);
+			paths.appendChild(updatePanel);
+
+			var panel = E('details', { 'class': 'agh-yaml' }, [
+				E('summary', {}, _('Configuration file'))
+			]);
+			var loading = false;
+			panel.addEventListener('toggle', async function() {
+				if (!panel.open || loading) return;
+				if (self.yaml) {
+					self.yaml.refresh();
 					return;
 				}
-				// 服务重载可能迁移 YAML, 保存成功后以实际落盘的版本为准.
-				return refreshConfig().then(function() {
-					if (config.revision)
-						message.textContent = result.validated === false ? _('Saved without validation (core missing).') : _('Saved');
-				});
-			}).catch(function() {
-				message.textContent = _('Save failed');
-			}).finally(function() { setBusy(false); });
-		});
-		showConfig(config.content || '', true);
-		setBusy(false);
-		if (!config.revision)
-			message.textContent = _('Unable to read config');
-
-		var page = E('div', {}, [
-			E('link', { 'rel': 'stylesheet', 'href': L.resource('view/adguardhome/compact.css') }),
-			E('div', { 'class': 'cbi-section agh-compact-card agh-manual-card' }, [
-				E('div', { 'class': 'agh-head' }, [
-					E('div', { 'class': 'agh-title code' }, _('Configuration file')),
-					E('div', { 'class': 'agh-toolbar' }, [templateButton, reloadButton])
-				]),
-				editorWrap,
-				E('div', { 'class': 'agh-path' }, initial.path || ''),
-				E('div', { 'class': 'agh-head' }, [message, saveButton])
-			])
-		]);
-		loadCodeMirror().then(function(CodeMirror) {
-			editor = CodeMirror.fromTextArea(configArea, {
-				mode: 'text/yaml',
-				readOnly: configArea.readOnly,
-				lineNumbers: true,
-				theme: 'dracula',
-				lineWrapping: true,
-				matchBrackets: true
+				loading = true;
+				var initial = await callManualConfig().catch(function() { return {}; });
+				self.yaml = {};
+				panel.appendChild(yamlEditor.render(initial, callManualConfig, self.yaml));
+				loading = false;
 			});
-			editor.getWrapperElement().style.fontSize = '14px';
-			editor.getWrapperElement().style.lineHeight = '1.5';
-			editor.setSize(null, 'clamp(280px, 46vh, 540px)');
-			editor.refresh();
-		}).catch(function() {
-			message.textContent = _('Unable to load editor');
+			settingsFields.appendChild(panel);
+
+			return E([E('link', {
+				'rel': 'stylesheet', 'href': L.resource('view/adguardhome/compact.css')
+			}), node]);
 		});
-		return page;
 	}
 });

@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-adguardhome-tk
 PKG_VERSION:=2.9.0
-PKG_RELEASE:=9
+PKG_RELEASE:=10
 
 PKG_MAINTAINER:=w9315273
 PKG_BUILD_DEPENDS:=luci-base/host
@@ -76,6 +76,7 @@ define Package/luci-app-adguardhome-tk/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
 
+sh /usr/share/AdGuardHome/web_port.sh --migrate || exit 1
 /etc/init.d/AdGuardHome enable >/dev/null 2>&1
 
 enable=$$(uci get AdGuardHome.AdGuardHome.enabled 2>/dev/null)

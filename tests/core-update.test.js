@@ -6,8 +6,8 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 
 async function renderUpdateView(rpc, translate = text => text, options = {}) {
 	const source = fs.readFileSync(path.resolve(__dirname,
-		'../root/www/luci-static/resources/view/adguardhome/base.js'), 'utf8');
-	const card = { insertBefore() {}, classList: { add() {} }, querySelector() {}, appendChild() {} };
+		'../root/www/luci-static/resources/view/adguardhome/manual.js'), 'utf8');
+	const card = { querySelectorAll() { return []; }, insertBefore() {}, classList: { add() {} }, querySelector() {}, appendChild() {} };
 	const root = { appendChild() {}, querySelector: selector => selector === '.cbi-section' ? card : null, insertBefore() {} };
 	const form = { Map: class {
 		readonly = !!options.readonly;

@@ -10,7 +10,7 @@
                 }
         },
         "admin/services/AdGuardHome/base": {
-                "title": "Base Setting",
+                "title": "Status",
                 "order": 1,
                 "action": {
                         "type": "view",
@@ -21,7 +21,7 @@
                 }
         },
         "admin/services/AdGuardHome/manual": {
-                "title": "Configuration Editor",
+                "title": "Settings",
                 "order": 2,
                 "action": {
                         "type": "view",

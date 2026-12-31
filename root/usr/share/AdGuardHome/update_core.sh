@@ -80,9 +80,10 @@ owns_web_listener() {
 }
 
 wait_for_core() {
-	local port pid previous="" stable=0 tries=0
-	port="$(uci get AdGuardHome.AdGuardHome.httpport 2>/dev/null)"
-	port="$(awk -v port="${port:-3000}" 'BEGIN {printf "%04X", port}')"
+	local port pid previous="" stable=0 tries=0 configpath workdir
+	configured_paths
+	port="$(sh /usr/share/AdGuardHome/web_port.sh "$configpath")" || return 1
+	port="$(awk -v port="$port" 'BEGIN {printf "%04X", port}')"
 	while [ "$tries" -lt 20 ]; do
 		pid="$(ubus call service list '{"name":"AdGuardHome"}' 2>/dev/null | jsonfilter -e '@.AdGuardHome.instances.instance1.pid')"
 		if owns_web_listener "$pid" "$port"; then

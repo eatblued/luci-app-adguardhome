@@ -416,7 +416,7 @@ return {
 				}
 				const result = {
 					mode: option('redirect', 'none'),
-					httpport: option('httpport', '3000'),
+					httpport: null,
 					enabled: option('enabled', '0') == '1',
 					applied_mode: option('old_redirect', 'none'),
 					applied_enabled: option('old_enabled', '0') == '1',
@@ -424,6 +424,13 @@ return {
 					redirected: trim(readfile('/var/run/AdGredir') || '') == '1'
 				};
 				conf.unload('AdGuardHome');
+				const reader = popen('sh /usr/share/AdGuardHome/web_port.sh ' + shellQuote(configuredPaths().configpath), 'r');
+				if (reader) {
+					const port = trim(reader.read('all') || '');
+					reader.close();
+					if (match(port, /^[0-9]+$/) && int(port) > 0 && int(port) <= 65535)
+						result.httpport = port;
+				}
 				const lock = system(['/usr/bin/flock', '-n', '-E', '2',
 					'/var/lock/AdGuardHome-redirect.lock', '/bin/true'], 3000);
 				if (lock != 0 && lock != 2)

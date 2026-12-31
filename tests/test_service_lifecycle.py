@@ -14,8 +14,6 @@ class ServiceLifecycleTests(unittest.TestCase):
         lifecycle = source[source.index('start_service() {'):source.index('\nboot() {')]
         lifecycle = lifecycle.replace('/var/run/', str(self.path) + '/')
         lifecycle = lifecycle.replace('/lib/upgrade/keep.d/luci-app-adguardhome', str(self.path / 'keep'))
-        lifecycle = lifecycle.replace('/usr/share/AdGuardHome/web_host.sh',
-                                      str(dns.ROOT / 'root/usr/share/AdGuardHome/web_host.sh'))
         lifecycle = lifecycle.replace('sh /usr/share/AdGuardHome/log_config.sh', 'mock_log_config')
         self.h.functions += '\nmock_log_config() { :; }\n' + lifecycle + '''
 config_load() { :; }
@@ -79,67 +77,30 @@ _do_redirect 1 0
     def events(self):
         return (self.path / 'events').read_text().splitlines()
 
-    def test_web_port_preserves_yaml_bind_address_and_paths(self):
-        config = self.path / 'config with spaces.yaml'
-        core = self.path / 'core'
+    def test_web_port_from_yaml(self):
+        script = dns.ROOT / 'root/usr/share/AdGuardHome/web_port.sh'
+        config = self.path / 'work' / 'config with spaces.yaml'
+        config.parent.mkdir(exist_ok=True)
         self.h.run_shell('uci set AdGuardHome.AdGuardHome.httpport=3333; '
-                         'uci set AdGuardHome.AdGuardHome.configpath="$TEST_DIR/config with spaces.yaml"; '
-                         'uci set AdGuardHome.AdGuardHome.logfile="$TEST_DIR/log with spaces"')
-        config.write_text('bind_host: 127.0.0.1\n')
-        self.h.run_shell('start_service')
-        self.assertIn('-p', (self.path / 'command').read_text().splitlines())
-        core.write_text('''#!/bin/sh
-case "$1" in
-    --help) echo "  --web-addr VALUE";;
-    --check-config)
-        [ "$3" = "$5/config.yaml" ] && [ "$3" != "$TEST_DIR/config with spaces.yaml" ] || exit 1
-        cp "$3" "$TEST_DIR/probe-input" && cp "$TEST_DIR/normalized" "$3";;
-    *) exit 1;;
-esac
-''')
-        normalized = self.path / 'normalized'
-        probe_input = self.path / 'probe-input'
-        for content, canonical, host in [
-            (None, None, '0.0.0.0'),
-            ('http: {pprof: {port: 6060}}', 'http:\n    pprof:\n      port: 6060', '0.0.0.0'),
-            ('http:\n  pprof:\n    port: 6060\n  address: 127.0.0.1:3000', None, '127.0.0.1'),
-            ('# 管理页\r\nhttp:\r\n  address: "[::1]:8080" # local\r\n', None, '[::1]'),
-            ('http:\n extra:\n  address: 0.0.0.0:6060\n address: 127.0.0.1:3000',
-             'http:\n    address: 127.0.0.1:3000\n    extra:\n      address: 0.0.0.0:6060', '127.0.0.1'),
-            ('addr: &addr "[fe80::1%eth0]:8080"\nhttp: {address: *addr}',
-             'addr: \'[fe80::1%eth0]:8080\'\n  http:\n    address: \'[fe80::1%eth0]:8080\'', '[fe80::1%eth0]'),
-            ('bind_host: "::1"', 'bind_host: ::1', '[::1]'),
-        ]:
-            with self.subTest(content=content):
-                probe_input.unlink(missing_ok=True)
-                normalized.unlink(missing_ok=True)
-                if canonical is not None:
-                    normalized.write_text('schema_version: 35\nsource:\n  ' + canonical + '\n')
-                if content is None:
-                    config.unlink()
-                else:
-                    config.write_text(content)
-                self.h.run_shell('uci set AdGuardHome.AdGuardHome.redirect=none; start_service')
-                self.assertEqual((self.path / 'command').read_text().splitlines(),
-                                 [str(core), '-c', str(config), '-w', str(self.path / 'work'),
-                                  '--web-addr', host + ':3333', '-l', '/tmp/AdGuardHome.log', '-v'])
-                if canonical is not None:
-                    self.assertEqual(probe_input.read_text(), '---\nsource:\n' +
-                                     ''.join('  ' + line + '\n' for line in content.splitlines()))
-                else:
-                    self.assertFalse(probe_input.exists())
-        config.write_text('http: {address: invalid}')
-        normalized.write_text('schema_version: 35\nsource:\n  http:\n    address: invalid\n')
-        (self.path / 'command').unlink()
-        self.h.run_shell('start_service', expected=1)
-        self.assertFalse((self.path / 'command').exists())
-
-        relative = 'relative config.yaml'
-        (self.path / 'work' / relative).write_text('http:\n  address: 192.0.2.3:3000\n')
-        self.h.run_shell('uci set AdGuardHome.AdGuardHome.configpath="relative config.yaml"; start_service')
+                         'uci set AdGuardHome.AdGuardHome.configpath="config with spaces.yaml"')
+        def port():
+            return subprocess.check_output(['sh', script, config], text=True).strip()
+        self.assertEqual(port(), '3000')
+        config.write_text("http:\n  pprof:\n    port: 6060\n  address: '[::1]:3000' # admin\ndns:\n  port: 1745\n")
+        self.h.run_shell('sh "$SCRIPT" --migrate', SCRIPT=str(script))
+        self.assertNotIn('AdGuardHome.AdGuardHome.httpport', self.h.state())
+        self.assertIn("'[::1]:3333' # admin", config.read_text())
+        self.assertEqual(port(), '3333')
+        config.write_text('http:\n  address: 127.0.0.1:8090\n')
+        self.h.run_shell('sh "$SCRIPT" --migrate; start_service', SCRIPT=str(script))
+        self.assertEqual(port(), '8090')
         self.assertEqual((self.path / 'command').read_text().splitlines(),
-                         [str(core), '-c', str(self.path / 'work' / relative), '-w', str(self.path / 'work'),
-                          '--web-addr', '192.0.2.3:3333', '-l', '/tmp/AdGuardHome.log', '-v'])
+                         [str(self.path / 'core'), '-c', str(config), '-w', str(self.path / 'work'),
+                          '-l', '/tmp/AdGuardHome.log', '-v'])
+        self.assertFalse(list(config.parent.glob('*.port.*')))
+        for bad in ('0','67890','x'):
+            config.write_text('http:\n  address: 0.0.0.0:' + bad + '\n')
+            self.assertNotEqual(subprocess.run(['sh', script, config]).returncode, 0)
 
     def test_relative_yaml_for_dns_password_and_watch(self):
         source = (dns.ROOT / 'root/etc/init.d/AdGuardHome').read_text()

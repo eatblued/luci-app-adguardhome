@@ -1,18 +1,15 @@
 #/cgi-bin/luci/admin/services/AdGuardHome
-msgid "Base Setting"
-msgstr "基础设置"
+msgid "Status"
+msgstr "状态"
 
 msgid "Log"
 msgstr "日志"
 
-msgid "Configuration Editor"
-msgstr "配置编辑"
+msgid "Settings"
+msgstr "设置"
 
 msgid "Enable"
 msgstr "启用服务"
-
-msgid "Browser management port"
-msgstr "管理端口"
 
 msgid "DNS handling mode"
 msgstr "DNS 接管方式"
@@ -609,7 +606,7 @@ msgid "Core management"
 msgstr "核心管理"
 
 msgid "Open dashboard"
-msgstr "打开管理界面"
+msgstr "打开面板"
 
 msgid "Path settings"
 msgstr "路径设置"
@@ -733,3 +730,21 @@ msgstr "核心与文件路径"
 
 msgid "Paused · Back to top"
 msgstr "已暂停刷新 · 回顶部"
+
+msgid "Save and apply YAML"
+msgstr "保存并应用配置文件"
+
+msgid "Save or reload the YAML draft first."
+msgstr "配置文件仍有未保存的修改，请先保存或重新载入。"
+
+msgid "No interception"
+msgstr "不接管"
+
+msgid "Firewall forwarding"
+msgstr "防火墙转发"
+
+msgid "dnsmasq upstream"
+msgstr "dnsmasq 上游"
+
+msgid "Take over port 53"
+msgstr "接管 53 端口"

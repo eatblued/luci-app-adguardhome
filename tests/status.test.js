@@ -31,7 +31,7 @@ function harness(translate = text => text) {
 }
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 test('插件界面不请求外部发布信息，也不创建仓库链接', () => {
- const base = fs.readFileSync(path.join(root, 'root/www/luci-static/resources/view/adguardhome/base.js'), 'utf8');
+ const base = fs.readFileSync(path.join(root, 'root/www/luci-static/resources/view/adguardhome/manual.js'), 'utf8');
  assert.doesNotMatch(source + base, /github[.]com|repositoryURL|agh-plugin-version|latestRelease|seenRelease|agh-release-badge/);
  assert.doesNotMatch(source, /fetch\s*\(|localStorage/);
 });
@@ -96,7 +96,7 @@ test('模式切换, 超时恢复与过期 RPC 响应处理', { timeout: 5000 }, 
  await h.page.cancelSwitch(); assert.match(h.redirect(), /Disabled/);
  assert.equal(storage.size, 0);
 
- const baseSource = fs.readFileSync(path.join(root, 'root/www/luci-static/resources/view/adguardhome/base.js'), 'utf8');
+ const baseSource = fs.readFileSync(path.join(root, 'root/www/luci-static/resources/view/adguardhome/manual.js'), 'utf8');
  let applied = 0, cancelled = 0, target;
  const base = new Function('view', 'rpc', 'ui', baseSource)(
   { extend: x => x }, { declare: () => () => Promise.resolve({}) },
@@ -116,13 +116,15 @@ test('模式切换, 超时恢复与过期 RPC 响应处理', { timeout: 5000 }, 
  const rpcSource = fs.readFileSync(path.join(root, 'root/usr/share/rpcd/ucode/luci.adguardhome'), 'utf8').replace(/^#!.*\n/, '').replace(/^import .*;\n/gm, '');
  const config = { redirect: 'exchange', enabled: '1', old_redirect: ['exchange'], old_enabled: ['1'], binpath: '/core' };
  let lock = 2;
- const api = new Function('cursor', 'type', 'trim', 'readfile', 'system', 'die', 'timer', rpcSource)(
+ const api = new Function('cursor', 'type', 'trim', 'readfile', 'system', 'die', 'timer', 'popen', 'replace', 'substr', 'match', 'int', rpcSource)(
   () => ({ get: (pkg, section, name) => config[name], unload() {} }),
   x => Array.isArray(x) ? 'array' : typeof x, x => x.trim(), () => '1', () => lock,
-  s => { throw Error(s); }, () => {}
+  s => { throw Error(s); }, () => {},
+  cmd => { assert.match(cmd, /web_port[.]sh '\/etc\/AdGuardHome[.]yaml'/); return {read: () => '4781', close() {}}; },
+  (s, re, val) => s.replace(re,val), (s,i,n) => s.substr(i,n), (s,re) => s.match(re), Number
  )['luci.adguardhome'];
  const result = api.getRedirectStatus.call();
- assert.equal(result.applied_mode, 'exchange'); assert.equal(result.applied_enabled, true); assert.equal(result.busy, true);
+ assert.equal(result.httpport, '4781'); assert.equal(result.applied_mode, 'exchange'); assert.equal(result.applied_enabled, true); assert.equal(result.busy, true);
  lock = 0; assert.equal(api.getRedirectStatus.call().busy, false);
  lock = 1; assert.throws(() => api.getRedirectStatus.call());
 });
