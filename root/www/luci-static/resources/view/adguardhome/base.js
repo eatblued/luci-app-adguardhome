@@ -75,10 +75,17 @@ return view.extend({
 			E('div',{class:'agh-title shield'},[E('div',{},[E('div',{},'AdGuard Home'),sharedStatus.service])]),
 			E('div',{class:'agh-toolbar'},[power,restart])
 		]);
-		var glyphs=['M12 3 3 8v9l9 5 9-5V8ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5','M4 6h15l-3-3m3 3-3 3M20 18H5l3-3m-3 3 3 3','M3 5h18v11h-6v3H9v-3H3ZM7 8v3m5-3v3m5-3v3','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20'];
-		function fact(name,value) {return E('div',{},[E('small',{},[lineIcon(glyphs.shift()),name]),E('strong',{},value)]);}
-		var overview = E('div',{class:'agh-compact-card agh-overview'},[header,
-			E('div',{class:'agh-facts'},[fact(_('Core version'),sharedStatus.version),fact(_('DNS access'),dnsValue),fact(_('DNS port'),dnsPort),fact(_('Management port'),E('span',{class:'agh-port'},[http,dashboard]))])]);
+		function fact(name, value, icon) {
+			return E('div', {}, [E('small', {}, [lineIcon(icon), name]), E('strong', {}, value)]);
+		}
+		var overview = E('div', {class:'agh-compact-card agh-overview'}, [header,
+			E('div', {class:'agh-facts'}, [
+				fact(_('Management port'), E('span', {class:'agh-port'}, [http, dashboard]), 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20'),
+				fact(_('DNS access'), dnsValue, 'M4 6h15l-3-3m3 3-3 3M20 18H5l3-3m-3 3 3 3'),
+				fact(_('DNS port'), dnsPort, 'M3 5h18v11h-6v3H9v-3H3ZM7 8v3m5-3v3m5-3v3'),
+				fact(_('Core version'), sharedStatus.version, 'M12 3 3 8v9l9 5 9-5V8ZM3 8l9 5 9-5m-9 5v9M7.5 5.5l9 5')
+			])
+		]);
 		overview.appendChild(sharedStatus.feedback);
 		return E([E('link', { rel: 'stylesheet', href: L.resource('view/adguardhome/compact.css') }), overview]);
 	}
