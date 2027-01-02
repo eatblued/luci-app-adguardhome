@@ -72,7 +72,7 @@ return view.extend({
 		refreshDns(); poll.add(refreshDns,30);
 
 		var header = E('div', {class:'agh-head'},[
-			E('div',{class:'agh-title shield'},[E('div',{},[E('div',{},'AdGuard Home'),sharedStatus.service])]),
+			E('div',{class:'agh-title shield'},[E('span',{class:'agh-mark','aria-hidden':'true'}),E('div',{},[E('div',{},'AdGuard Home'),sharedStatus.service])]),
 			E('div',{class:'agh-toolbar'},[power,restart])
 		]);
 		function fact(name, value, icon) {
