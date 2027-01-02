@@ -87,12 +87,12 @@
 .agh-filters { border-top:1px solid var(--agh-line); padding:12px 0 }
 .agh-log-controls label { gap:7px; font-size:14px; margin:0 }
 #view .agh-log-controls label input[type=checkbox] {
-	appearance:none; display:block; width:42px; height:24px!important; order:1; margin:0!important;
+	appearance:none; display:block; width:38px; height:22px!important; order:1; margin:0!important;
 	background:#585863; border:0; border-radius:18px; cursor:pointer; padding:3px; position:static; opacity:1
 }
 #view .agh-log-controls label input[type=checkbox]:checked { background:#805edc }
-#view .agh-log-controls label input[type=checkbox]::before { content:''; display:block; width:18px; height:18px; border-radius:50%; background:white; position:static }
-#view .agh-log-controls label input[type=checkbox]:checked::before { transform:translateX(18px) }
+#view .agh-log-controls label input[type=checkbox]::before { content:''; display:block; width:16px; height:16px; border-radius:50%; background:white; position:static }
+#view .agh-log-controls label input[type=checkbox]:checked::before { transform:translateX(16px) }
 .agh-lines { max-height:58vh; overflow:auto; margin:0 0 14px; scrollbar-width:thin }
 .agh-line { display:grid; grid-template-columns:44px max-content minmax(0,1fr); gap:2px 9px; padding:5px 0; border-top:1px solid #8882; align-items:start; font:13px/19px ui-monospace,monospace; overflow-wrap:anywhere }
 .agh-line time { color:var(--agh-muted); min-width:8ch; white-space:nowrap; overflow-wrap:normal; font-variant-numeric:tabular-nums }
@@ -122,32 +122,30 @@
 	display:block!important; position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1
 }
 #view .agh-base-card .cbi-checkbox input + label {
-	display:block; width:42px; height:24px; min-height:0; margin:0; padding:3px;
+	display:block; width:38px; height:22px; min-height:0; margin:0; padding:3px;
 	box-sizing:border-box; border:0; border-radius:20px; background:#585863
 }
 #view .agh-base-card .cbi-checkbox input + label::before {
-	content:""; display:block; background:#fff; width:18px; height:18px; border-radius:50%;
+	content:""; display:block; background:#fff; width:16px; height:16px; border-radius:50%;
 	position:static; transform:none; margin:0; border:0; box-shadow:none
 }
 #view .agh-base-card .cbi-checkbox input + label::after { display:none }
 #view .agh-base-card .cbi-checkbox input:checked + label { background:#805edc }
-#view .agh-base-card .cbi-checkbox input:checked + label::before { transform:translateX(18px) }
+#view .agh-base-card .cbi-checkbox input:checked + label::before { transform:translateX(16px) }
 #view .agh-base-card .cbi-checkbox input:focus-visible + label { outline:2px solid var(--agh-accent) }
 #view .agh-base-card .cbi-checkbox input:disabled + label { opacity:.45 }
 #view .agh-compact-card .cbi-section-node { gap:0 }
 #view .agh-compact-card .cbi-value:not(.hidden) { flex-direction:row }
 #view .agh-compact-card .cbi-value-title { text-align:left }
 #view .agh-log-controls label input[type=checkbox] {
-	min-width:42px; max-width:42px; box-sizing:border-box; appearance:none!important; border:0!important;
+	min-width:38px; max-width:38px; box-sizing:border-box; appearance:none!important; border:0!important;
 	padding:3px!important; border-radius:20px!important; background-image:none!important
 }
 #view .agh-log-controls label input[type=checkbox]::after { display:none }
 #view .agh-log-controls label input[type=checkbox]::before { margin:0; border:none; transform:none }
-#view .agh-log-controls label input[type=checkbox]:checked::before { transform:translateX(18px) }
-#view:has(.agh-base-card) .cbi-page-actions { display:flex; justify-content:flex-end; gap:12px }
-#view:has(.agh-base-card) .cbi-page-actions .cbi-button-reset {
-	order:-1; background:transparent; color:inherit; border:1px solid #8886; box-shadow:none
-}
+#view .agh-log-controls label input[type=checkbox]:checked::before { transform:translateX(16px) }
+
+
 @container (max-width:620px) {
 	#view .agh-compact-card .cbi-value:not(.hidden) { padding:10px 0; gap:7px; min-height:56px }
 }
@@ -330,3 +328,16 @@
 	.modal.agh-backup-dialog { padding:18px }
 	.agh-confirm-actions button { flex:1; min-height:42px }
 }
+
+#view .agh-settings-actions {display:flex;justify-content:flex-end;gap:10px;margin:18px 0}
+#view .agh-settings-actions .btn {height:40px;min-width:94px;border-radius:10px;background:none;color:inherit;border:1px solid #8885;box-shadow:none;margin:0}
+#view .agh-settings-actions .primary {min-width:126px;background:var(--primary,#7952db);color:white;border:0}
+@media(max-width:600px){#view .agh-settings-actions .btn{flex:1;min-width:0}}
+
+#view .agh-log-controls label input[type=checkbox]{width:38px!important;height:22px!important}
+#view .agh-filters input[type=search]{height:40px}
+
+#view .agh-log-controls .agh-toolbar .agh-update{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;width:82px;min-width:82px;height:36px;min-height:36px;padding:0;font-size:14px;border-radius:10px}
+#view .agh-log-controls .agh-seg button{height:32px;min-height:32px;font-size:13px;box-sizing:border-box}
+@media(max-width:600px){#view .agh-log-controls .agh-toolbar .agh-update{width:72px;min-width:72px}#view .agh-log-controls .agh-seg button{height:36px;min-height:36px}}
+@media(max-width:365px){#view .agh-log-controls .agh-toolbar .agh-update{width:36px;min-width:36px}#view .agh-log-controls .agh-toolbar .agh-update span{display:none}}

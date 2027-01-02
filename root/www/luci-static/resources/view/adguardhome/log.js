@@ -60,7 +60,7 @@ return view.extend({
 
 	render: function() {
 		var auto = E('input', { type: 'checkbox', checked: true });
-		var refresh = E('button', { type: 'button', 'class': 'btn agh-update' }, _('Refresh'));
+		var refresh = E('button', { type: 'button', 'class': 'btn agh-update', 'aria-label': _('Refresh'), title:_('Refresh') }, E('span', {}, _('Refresh')));
 		var search = E('input', { type: 'search', placeholder: _('Search logs'), 'aria-label': _('Search logs') });
 		var note = E('div', { 'class': 'agh-stamp', role: 'status' });
 		var list = E('div', { 'class': 'agh-lines', tabindex: '0', 'aria-label': _('Runtime log') });

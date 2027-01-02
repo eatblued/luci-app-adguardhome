@@ -195,6 +195,14 @@ function updateProgress(result) {
 }
 
 return view.extend({
+	addFooter: function() {
+		if (!L.hasViewPermission()) return E([]);
+		return E('div', { class: 'agh-settings-actions' }, [
+			E('button', { type:'button', class:'btn', click:ui.createHandlerFn(this,'handleReset') }, _('Reset')),
+			E('button', { type:'button', class:'btn primary', click:ui.createHandlerFn(this,'handleSaveApply') }, _('Save & Apply'))
+		]);
+	},
+
 	handleSave: function(ev) {
 		if (this.yaml && this.yaml.dirty()) {
 			ui.addNotification(null, E('p', {}, _('Save or reload the YAML draft first.')), 'warning');
@@ -203,7 +211,7 @@ return view.extend({
 		return view.prototype.handleSave.call(this, ev);
 	},
 
-	handleSaveApply: async function(ev, mode) {
+	handleSaveApply: async function(ev) {
 		var target = {
 			mode: this.redirectOption.formvalue('AdGuardHome') || 'none',
 			enabled: this.enabledOption.formvalue('AdGuardHome') === '1'
@@ -211,7 +219,7 @@ return view.extend({
 		if (target.mode !== 'none' && target.enabled && (await readDnsPath()).external && !window.confirm('已检测到外部 DNS 转发，额外接管可能造成冲突。仍要继续吗？')) return Promise.resolve();
 		this.sharedStatus.beginSwitch(target);
 		return this.handleSave(ev).then(function() {
-			ui.changes.apply(mode == '0');
+			ui.changes.apply(true);
 		}).catch(function(error) {
 			this.sharedStatus.cancelSwitch();
 			throw error;

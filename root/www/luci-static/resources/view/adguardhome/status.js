@@ -48,11 +48,12 @@ function coreIsRunning(services, binpath) {
 
 return baseclass.extend({
 	render: function(onCoreInfo, onState) {
-		var coreBadge = E('span', { 'class': 'agh-version' });
-		var serviceBadge = E('span', { 'class': 'agh-state', 'role': 'status' });
+		var coreBadge = (!onCoreInfo || onState) && E('span', { 'class': 'agh-version' });
+		var serviceBadge = (!onCoreInfo || onState) && E('span', { 'class': 'agh-state', 'role': 'status' });
 		var redirectBadge = E('div', { 'class': 'agh-feedback', 'role': 'status' });
 
 		function setBadge(badge, label, state) {
+			if (!badge) return;
 			badge.textContent = label;
 			badge.className = badge.className.split(' ')[0] +
 				(state === true ? ' ok' : state === false ? ' error' : ' pending');

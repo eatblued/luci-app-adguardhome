@@ -189,9 +189,6 @@ msgstr "核心已安装, 服务启动失败"
 msgid "Update failed"
 msgstr "更新失败"
 
-msgid "Update in progress"
-msgstr "更新正在进行中"
-
 msgid "Unable to start update"
 msgstr "无法启动更新"
 
@@ -486,9 +483,6 @@ msgstr "新密码"
 msgid "Change password"
 msgstr "修改密码"
 
-msgid "is empty"
-msgstr "为空"
-
 msgid "Changing password..."
 msgstr "正在修改密码..."
 
@@ -520,14 +514,8 @@ msgstr "未运行"
 msgid "Redirect"
 msgstr "重定向"
 
-msgid "Redirected"
-msgstr "已重定向"
-
 msgid "Not redirect"
 msgstr "未重定向"
-
-msgid "Collecting data..."
-msgstr "获取数据中..."
 
 msgid "Status unavailable"
 msgstr "状态不可用"
@@ -559,9 +547,6 @@ msgstr "已保存"
 msgid "Save failed"
 msgstr "保存失败"
 
-msgid "Core is missing; configuration cannot be validated before saving."
-msgstr "核心文件不存在，保存前无法校验配置。"
-
 msgid "Saved without validation (core missing)."
 msgstr "已保存, 未安装核心, 已跳过校验."
 
@@ -574,12 +559,6 @@ msgstr "服务重载失败. 请重新载入配置, 确认已保存的更改."
 msgid "Discard unsaved YAML changes?"
 msgstr "放弃尚未保存的 YAML 修改?"
 
-
-msgid "Service reload failed; previous config restored."
-msgstr "服务重载失败，已恢复原配置。"
-
-msgid "Restore failed; backup at"
-msgstr "恢复失败，备份文件位于"
 
 msgid "Config changed on disk. Copy any edits you want to keep before reloading."
 msgstr "磁盘上的配置已变化. 请先复制需要保留的修改, 再重新载入配置."
@@ -610,9 +589,6 @@ msgstr "核心管理"
 
 msgid "Open dashboard"
 msgstr "打开面板"
-
-msgid "Path settings"
-msgstr "路径设置"
 
 msgid "Configuration file"
 msgstr "配置文件"
