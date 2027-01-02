@@ -101,3 +101,21 @@ test('摘要按完整 DNS 回答去重，调试原文与重复告警保留', () 
 	assert.equal(lines.length, 10);
 	assert.match(lines[0].body, /line_num=8/);
 });
+
+test('旧格式警告按前缀识别，致命异常归入错误，保留原文', () => {
+	const assert = require('node:assert/strict');
+	const source = require('node:fs').readFileSync(require('node:path').resolve(__dirname,
+		'../root/www/luci-static/resources/view/adguardhome/log.js'), 'utf8');
+	const parse = new Function('rpc', '_', source.slice(0, source.indexOf('return view.extend')) +
+		'return parseLine')({declare() {}}, x => x);
+	for (const [raw, expected] of [
+		['[info] warning: timeout','warn'], ['[info] dnsproxy: warning: timeout','warn'],
+		['[info] config_migrator: warning: invalid','warn'], ['[warn] retry','warn'],
+		['[info] message contains warning: retry','info'], ['[debug] warning: example','debug'],
+		['[error] fatal error err=failed','error'], ['[fatal] failed','error'], ['[panic] failed','error']
+	]) {
+		const e = parse('2027/01/02 12:34:56.123456 123#45 ' + raw);
+		assert.equal(e.level, expected);
+		assert.equal(e.body, raw.slice(raw.indexOf(' ') + 1));
+	}
+});

@@ -12,10 +12,12 @@ var readLog = rpc.declare({
 });
 
 function parseLine(line) {
-	var m = line.match(/^(?:(\d{4}\/\d\d\/\d\d) (\d\d:\d\d:\d\d)(?:\.\d+)?\s+(?:\d+#\d+\s+)?)?(?:\[(debug|info|warn|warning|error|fatal)\]\s*)?(.*)$/i);
+	var m = line.match(/^(?:(\d{4}\/\d\d\/\d\d) (\d\d:\d\d:\d\d)(?:\.\d+)?\s+(?:\d+#\d+\s+)?)?(?:\[(debug|info|warn|warning|error|fatal|panic)\]\s*)?(.*)$/i);
 	var level = (m[3] || '').toLowerCase();
-	if (level === 'warning') level = 'warn';
-	var label = {debug: _('Debug'), info: _('Info'), warn: _('Warning'), error: _('Error'), fatal: _('Fatal')}[level] || '';
+	// AdGuardLegacyHandler writes warnings as [info] [component: ]warning: ...
+	if (level === 'warning' || (level === 'info' && /^(?:[\w.-]+:\s+)?warning:/i.test(m[4]))) level = 'warn';
+	if (level === 'fatal' || level === 'panic') level = 'error';
+	var label = {debug: _('Debug'), info: _('Info'), warn: _('Warning'), error: _('Error')}[level] || '';
 	return { date: m[1] || '', time: m[2] || '', level: level, label: label,
 		body: m[4], search: (line + ' ' + label).toLowerCase() };
 }
@@ -62,8 +64,8 @@ return view.extend({
 		var search = E('input', { type: 'search', placeholder: _('Search logs'), 'aria-label': _('Search logs') });
 		var note = E('div', { 'class': 'agh-stamp', role: 'status' });
 		var list = E('div', { 'class': 'agh-lines', tabindex: '0', 'aria-label': _('Runtime log') });
-		var filters = ['', 'debug', 'info', 'warn', 'error', 'fatal'];
-		var buttons = [_('All'), _('Debug'), _('Info'), _('Warning'), _('Error'), _('Fatal')].map(function(label, i) {
+		var filters = ['', 'debug', 'info', 'warn', 'error'];
+		var buttons = [_('All'), _('Debug'), _('Info'), _('Warning'), _('Error')].map(function(label, i) {
 			var btn = E('button', { type: 'button', 'aria-pressed': String(i === 0) }, label);
 			btn.onclick = function() {
 				level = filters[i];

@@ -28,7 +28,7 @@
 .agh-state { gap:7px; margin-left:5px }
 .agh-state::before { content:''; width:7px; height:7px; background:currentColor; border-radius:50% }
 .agh-state.ok, .agh-line.info b { color:var(--agh-ok) }
-.agh-compact-card .error, .agh-line.fatal b, .agh-line.error b { color:var(--agh-error) }
+.agh-compact-card .error, .agh-line.error b { color:var(--agh-error) }
 .agh-feedback, .agh-line.warn b, .agh-line.warning b { color:light-dark(#895000, #ffc474) }
 .agh-feedback, .agh-compact-card .agh-update-status, .agh-core-package,
 .agh-path, .agh-backup-status:not(:empty), .agh-update-options {

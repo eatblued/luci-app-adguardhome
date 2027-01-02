@@ -27,15 +27,16 @@ with sync_playwright() as runtime:
     expect(lines.first.locator('b:first-child + time + span')).to_have_count(1)
     expect(page.locator('img,select,a,textarea')).to_have_count(0)
     expect(lines.first.locator('time')).to_have_text('20:01:02')
-    expect(lines.first.locator('b')).to_have_text('Fatal')
+    expect(lines.first.locator('b')).to_have_text('Error')
+    expect(page.locator('.agh-seg button')).to_have_count(5)
     page.add_style_tag(content='.agh-line time {font-size:19px!important}')
     for width in [390, 1024]:
         page.set_viewport_size({'width':width,'height':700})
         assert lines.first.locator('time').evaluate('t => {const r=document.createRange();r.selectNodeContents(t);return r.getClientRects().length===1 && t.scrollWidth<=t.clientWidth+1}')
-    for i,n in enumerate([5,1,1,2]):
+    for i,n in enumerate([5,1,1,1,2]):
         page.locator('.agh-seg button').nth(i).click()
         expect(lines).to_have_count(n)
-    page.get_by_role('searchbox').fill('ERROR')
+    page.get_by_role('searchbox').fill('src=x> error')
     expect(lines).to_have_count(1)
     page.get_by_role('checkbox').uncheck()
     page.evaluate('tick()')

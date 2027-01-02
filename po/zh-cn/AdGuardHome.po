@@ -632,9 +632,6 @@ msgstr "错误"
 msgid "Warning"
 msgstr "警告"
 
-msgid "Fatal"
-msgstr "致命"
-
 msgid "No log entries"
 msgstr "暂无运行日志"
 
