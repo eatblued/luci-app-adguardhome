@@ -62,8 +62,8 @@ return view.extend({
 		var search = E('input', { type: 'search', placeholder: _('Search logs'), 'aria-label': _('Search logs') });
 		var note = E('div', { 'class': 'agh-stamp', role: 'status' });
 		var list = E('div', { 'class': 'agh-lines', tabindex: '0', 'aria-label': _('Runtime log') });
-		var filters = ['', 'debug', 'warn', 'error'];
-		var buttons = [_('All'), _('Debug'), _('Warning'), _('Error')].map(function(label, i) {
+		var filters = ['', 'debug', 'info', 'warn', 'error', 'fatal'];
+		var buttons = [_('All'), _('Debug'), _('Info'), _('Warning'), _('Error'), _('Fatal')].map(function(label, i) {
 			var btn = E('button', { type: 'button', 'aria-pressed': String(i === 0) }, label);
 			btn.onclick = function() {
 				level = filters[i];
@@ -77,7 +77,7 @@ return view.extend({
 		function draw(reset) {
 			var query = search.value.trim().toLowerCase();
 			var pool = level ? entries.filter(function(e) {
-				return level === e.level || (level === 'error' && e.level === 'fatal');
+				return level === e.level;
 			}) : summary;
 			var shown = pool.filter(function(e) { return e.search.includes(query); }).slice(0, 200);
 			note.textContent = (failed ? _('Unable to read runtime log') + ' · ' : '') +
@@ -104,7 +104,7 @@ return view.extend({
 				var result = await readLog(offset, identity);
 				var chunk = atob(result.previous_b64 || '') + atob(result.content_b64);
 				var replace = result.reset || result.identity !== identity;
-				var keep = replace ? 0 : Math.min(bytes.length, 262144 - chunk.length);
+				var keep = replace ? 0 : Math.min(bytes.length, Math.max(0, 262144 - chunk.length));
 				var next = new Uint8Array(keep + chunk.length);
 				if (keep) next.set(bytes.subarray(bytes.length - keep));
 				for (var i = 0; i < chunk.length; i++) next[keep + i] = chunk.charCodeAt(i);
@@ -137,7 +137,7 @@ return view.extend({
 		auto.addEventListener('change',paused);
 		search.oninput = function() { draw(true); };
 		refresh.onclick = update;
-		auto.onchange = function() { if (auto.checked) update(); };
+		auto.onchange = function() { if (auto.checked && !list.scrollTop) update(); };
 		this.tick = function() { if (auto.checked && !document.hidden && list.scrollTop === 0) return update(); };
 		poll.add(this.tick, 10);
 		update();

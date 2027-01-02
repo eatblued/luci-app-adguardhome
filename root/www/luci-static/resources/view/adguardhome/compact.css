@@ -114,7 +114,7 @@
 .agh-title.box::before { content:""; width:19px; height:19px; background:var(--agh-accent); mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.7%22%20d%3D%22M3%204h18v5H3zM5%209v11h14V9M10%2013h4%22/%3E%3C/svg%3E") center/contain no-repeat }
 .agh-title.log::before { content:""; width:19px; height:19px; background:var(--agh-accent); mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.7%22%20d%3D%22M5%202h10l4%204v16H5zM9%2011h6m-6%204h6%22/%3E%3C/svg%3E") center/contain no-repeat }
 .agh-compact-card summary::before { content:""; width:19px; height:19px; background:var(--agh-accent); mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.7%22%20d%3D%22M3%205h7l2%203h9v12H3zM3%2011h18%22/%3E%3C/svg%3E") center/contain no-repeat }
-.agh-update::before { content:""; width:19px; height:19px; background:currentColor; mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.7%22%20d%3D%22M20%2010a8%208%200%200%200-14-3L4%209m0-5v5h5m-5%205a8%208%200%200%200%2014%203l2-2m0%205v-5h-5%22/%3E%3C/svg%3E") center/contain no-repeat }
+.agh-update::before { content:""; width:16px; height:16px; background:currentColor; mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%221.7%22%20d%3D%22M3%2011a9%209%200%201%201%202%207M3%204v7h7%22/%3E%3C/svg%3E") center/contain no-repeat }
 
 /* Keep the LuCI checkbox as the keyboard and form control. */
 #view .agh-base-card .cbi-checkbox { display:inline-flex; align-items:center; position:relative }
@@ -153,7 +153,8 @@
 }
 .agh-log-controls .agh-head { padding:14px 0 }
 .agh-log-controls label, .agh-seg, .agh-storage { display:flex; align-items:center }
-.agh-log-controls .agh-toolbar { gap:16px }
+.agh-log-controls .agh-toolbar { gap:12px }
+#view .agh-log-controls .btn.agh-update { min-height:36px; height:36px }
 .agh-log-controls .agh-filters { padding:12px 0 }
 .agh-seg { gap:3px; padding:4px; border-radius:11px; background:var(--surface-inset, #8882) }
 #view .agh-seg button {
@@ -174,7 +175,7 @@
 .agh-storage code { padding:0; background:none; color:inherit; overflow-wrap:anywhere; font-size:13px }
 @container (max-width:620px) {
 	.agh-seg, #view .agh-filters input[type=search] { width:100% }
-	#view .agh-seg button { flex:1; padding:0 5px }
+	#view .agh-seg button { flex:1; min-width:0; white-space:nowrap; font-size:13px; padding:0 2px }
 	.agh-log-controls .agh-toolbar { gap:8px }
 }
 .agh-compact-card .agh-password summary::before {
