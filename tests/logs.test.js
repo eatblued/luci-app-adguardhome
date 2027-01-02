@@ -95,9 +95,13 @@ test('摘要按完整 DNS 回答去重，调试原文与重复告警保留', () 
 		'[warn] retry', '[warn] retry', '[error] failed', '[info] ready'
 	].map((s,i) => api.parseLine('2026/12/30 21:00:0'+i+'.123456 12#34 '+s));
 	assert.deepEqual(api.summarize(lines).map(e => e.body), [
-		'example.test → 192.0.2.1、2001:db8::1  × 3', 'alias.test → example.test',
+		'example.test A → 192.0.2.1', 'example.test A → 192.0.2.1',
+		'example.test AAAA → 2001:db8::1', 'alias.test CNAME → example.test',
 		'retry', 'retry', 'failed', 'ready'
 	]);
+	assert.equal(api.summarize([lines[0], lines[0]])[0].body, 'example.test A → 192.0.2.1  × 2');
+	lines[4].time = lines[0].time;
+	assert.equal(api.summarize([lines[0], lines[4]]).length, 2);
 	assert.equal(lines.length, 10);
 	assert.match(lines[0].body, /line_num=8/);
 });

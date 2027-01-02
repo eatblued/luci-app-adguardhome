@@ -34,7 +34,7 @@ function summarize(entries) {
 				continue;
 			}
 			var host = match[1].replace(/\.$/, ''), value = match[3].replace(/\.$/, '');
-			var key = host + '|' + e.date + '|' + e.time.slice(0, -1);
+			var key = host + '|' + e.date + '|' + e.time + '|' + match[2];
 			var group = groups.get(key);
 			if (!group) {
 				group = { ips: new Set(), count: 0, row: Object.assign({}, e, {level: 'answer', label: _('Answer')}) };
@@ -43,7 +43,7 @@ function summarize(entries) {
 			}
 			group.ips.add(value);
 			group.count++;
-			group.row.body = host + ' → ' + Array.from(group.ips).join('、') + (group.count > 1 ? '  × ' + group.count : '');
+			group.row.body = host + ' ' + match[2] + ' → ' + Array.from(group.ips).join('、') + (group.count > 1 ? '  × ' + group.count : '');
 			group.row.search = (group.row.body + ' ' + group.row.label + ' ' + group.row.time).toLowerCase();
 		} else if (e.body.trim()) {
 			// Do not drop repeated warnings or errors.
@@ -106,6 +106,11 @@ return view.extend({
 				var result = await readLog(offset, identity);
 				var chunk = atob(result.previous_b64 || '') + atob(result.content_b64);
 				var replace = result.reset || result.identity !== identity;
+				if (!replace && !chunk.length && !failed) {
+					stamp = new Date().toTimeString().slice(0, 8) + ' ' + _('refreshed');
+					note.firstChild.nodeValue = note.firstChild.nodeValue.replace(/^\d\d:\d\d:\d\d/, stamp.slice(0,8));
+					return;
+				}
 				var keep = replace ? 0 : Math.min(bytes.length, Math.max(0, 262144 - chunk.length));
 				var next = new Uint8Array(keep + chunk.length);
 				if (keep) next.set(bytes.subarray(bytes.length - keep));
